@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+    <defs>
+        <linearGradient id="gt-bg" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#4f46e5" />
+            <stop offset="100%" stop-color="#6d5dfc" />
+        </linearGradient>
+    </defs>
+    <rect width="64" height="64" rx="16" fill="url(#gt-bg)" />
+    <path
+        d="M32 13L49.5 23.1V41.9L32 52L14.5 41.9V23.1L32 13Z"
+        stroke="#ffffff"
+        stroke-width="3.6"
+        stroke-linejoin="round"
+    />
+    <path
+        d="M32 32.5L49.5 23.1M32 32.5V52M32 32.5L14.5 23.1"
+        stroke="#ffffff"
+        stroke-width="3.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+    />
+</svg>
