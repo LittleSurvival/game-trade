@@ -1,0 +1,50 @@
+name: Database Init (Manual)
+
+on:
+    workflow_dispatch:
+        inputs:
+            run_seed:
+                description: "Also execute database/seed.sql after schema.sql"
+                type: boolean
+                default: true
+            confirm:
+                description: "Type INIT_DB to confirm initializing the target database"
+                type: string
+                required: true
+
+jobs:
+    init-db:
+        name: Apply schema.sql (and optional seed.sql) to Neon
+        runs-on: ubuntu-latest
+        steps:
+            - name: Verify confirmation token
+              run: |
+                  if [ "${{ inputs.confirm }}" != "INIT_DB" ]; then
+                      echo "::error::Confirmation input must be exactly INIT_DB."
+                      exit 1
+                  fi
+
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Install PostgreSQL client
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y postgresql-client
+
+            - name: Apply schema.sql
+              env:
+                  NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+              run: |
+                  if [ -z "$NEON_DATABASE_URL" ]; then
+                      echo "::error::Missing secret NEON_DATABASE_URL"
+                      exit 1
+                  fi
+                  psql "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/schema.sql
+
+            - name: Apply seed.sql
+              if: ${{ inputs.run_seed }}
+              env:
+                  NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+              run: |
+                  psql "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 -f database/seed.sql

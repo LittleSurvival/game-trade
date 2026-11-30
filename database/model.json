@@ -1,0 +1,823 @@
+{
+  "version": 1,
+  "database": "PostgreSQL",
+  "tables": [
+    {
+      "name": "users",
+      "label": "會員",
+      "description": "所有註冊會員；買家為交易角色，管理能力以 is_admin 表示。",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "GENERATED ALWAYS AS IDENTITY",
+          "keys": [
+            "PK"
+          ],
+          "references": null,
+          "checks": [],
+          "description": "會員識別碼"
+        },
+        {
+          "name": "username",
+          "type": "varchar(50)",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "UK"
+          ],
+          "references": null,
+          "checks": [
+            "username = btrim(username) AND length(username) > 0"
+          ],
+          "description": "登入帳號；大小寫有別，不得有首尾空白"
+        },
+        {
+          "name": "email",
+          "type": "varchar(254)",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "UK"
+          ],
+          "references": null,
+          "checks": [
+            "email = lower(btrim(email)) AND length(email) > 0"
+          ],
+          "description": "電子郵件；輸入先轉小寫，資料庫拒絕非小寫或空白值"
+        },
+        {
+          "name": "password_hash",
+          "type": "text",
+          "nullable": false,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [
+            "length(btrim(password_hash)) > 0"
+          ],
+          "description": "密碼雜湊，不保存明文"
+        },
+        {
+          "name": "account_status",
+          "type": "text",
+          "nullable": false,
+          "default": "'active'",
+          "keys": [],
+          "references": null,
+          "checks": [
+            "account_status IN ('active','suspended')"
+          ],
+          "description": "帳號狀態：active／suspended"
+        },
+        {
+          "name": "is_admin",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false",
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "是否具管理員權限；與販售能力獨立"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "註冊時間"
+        }
+      ],
+      "primary_key": [
+        "user_id"
+      ],
+      "checks": [],
+      "indexes": []
+    },
+    {
+      "name": "seller_profiles",
+      "label": "賣家資格",
+      "description": "User 的部分特化；存在此列代表已啟用販售功能。",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "PK",
+            "FK"
+          ],
+          "references": {
+            "table": "users",
+            "column": "user_id",
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT"
+          },
+          "checks": [],
+          "description": "賣家會員識別碼；與 User 共用主鍵"
+        },
+        {
+          "name": "enabled_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "啟用販售功能時間"
+        }
+      ],
+      "primary_key": [
+        "user_id"
+      ],
+      "checks": [],
+      "indexes": []
+    },
+    {
+      "name": "games",
+      "label": "遊戲",
+      "description": "商品所屬遊戲；與分類為獨立查找表。",
+      "columns": [
+        {
+          "name": "game_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "GENERATED ALWAYS AS IDENTITY",
+          "keys": [
+            "PK"
+          ],
+          "references": null,
+          "checks": [],
+          "description": "遊戲識別碼"
+        },
+        {
+          "name": "name",
+          "type": "varchar(100)",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "UK"
+          ],
+          "references": null,
+          "checks": [
+            "length(btrim(name)) > 0"
+          ],
+          "description": "遊戲名稱"
+        }
+      ],
+      "primary_key": [
+        "game_id"
+      ],
+      "checks": [],
+      "indexes": []
+    },
+    {
+      "name": "categories",
+      "label": "商品分類",
+      "description": "跨遊戲共用的商品分類。",
+      "columns": [
+        {
+          "name": "category_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "GENERATED ALWAYS AS IDENTITY",
+          "keys": [
+            "PK"
+          ],
+          "references": null,
+          "checks": [],
+          "description": "分類識別碼"
+        },
+        {
+          "name": "name",
+          "type": "varchar(100)",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "UK"
+          ],
+          "references": null,
+          "checks": [
+            "length(btrim(name)) > 0"
+          ],
+          "description": "分類名稱"
+        }
+      ],
+      "primary_key": [
+        "category_id"
+      ],
+      "checks": [],
+      "indexes": []
+    },
+    {
+      "name": "products",
+      "label": "商品",
+      "description": "賣家刊登的商品及目前可用庫存；歷史交易保留參照。",
+      "columns": [
+        {
+          "name": "product_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "GENERATED ALWAYS AS IDENTITY",
+          "keys": [
+            "PK"
+          ],
+          "references": null,
+          "checks": [],
+          "description": "商品識別碼"
+        },
+        {
+          "name": "seller_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "FK"
+          ],
+          "references": {
+            "table": "seller_profiles",
+            "column": "user_id",
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT"
+          },
+          "checks": [],
+          "description": "刊登賣家"
+        },
+        {
+          "name": "game_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "FK"
+          ],
+          "references": {
+            "table": "games",
+            "column": "game_id",
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT"
+          },
+          "checks": [],
+          "description": "所屬遊戲"
+        },
+        {
+          "name": "category_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "FK"
+          ],
+          "references": {
+            "table": "categories",
+            "column": "category_id",
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT"
+          },
+          "checks": [],
+          "description": "商品分類"
+        },
+        {
+          "name": "title",
+          "type": "varchar(200)",
+          "nullable": false,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [
+            "length(btrim(title)) > 0"
+          ],
+          "description": "商品標題"
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "商品描述"
+        },
+        {
+          "name": "price",
+          "type": "numeric(12,2)",
+          "nullable": false,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [
+            "price > 0 AND price <> 'NaN'::numeric"
+          ],
+          "description": "目前單價"
+        },
+        {
+          "name": "stock",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "keys": [],
+          "references": null,
+          "checks": [
+            "stock >= 0"
+          ],
+          "description": "目前可用庫存；下單原子扣除，取消回補一次"
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "default": "'draft'",
+          "keys": [],
+          "references": null,
+          "checks": [
+            "status IN ('draft','active','inactive','blocked')"
+          ],
+          "description": "draft／active／inactive／blocked"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "刊登資料建立時間"
+        }
+      ],
+      "primary_key": [
+        "product_id"
+      ],
+      "checks": [],
+      "indexes": [
+        [
+          "seller_id"
+        ],
+        [
+          "game_id"
+        ],
+        [
+          "category_id"
+        ]
+      ]
+    },
+    {
+      "name": "orders",
+      "label": "訂單",
+      "description": "單一買家對單一賣家的一筆訂單；可包含同賣家多項商品。",
+      "columns": [
+        {
+          "name": "order_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "GENERATED ALWAYS AS IDENTITY",
+          "keys": [
+            "PK"
+          ],
+          "references": null,
+          "checks": [],
+          "description": "訂單識別碼"
+        },
+        {
+          "name": "buyer_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "FK"
+          ],
+          "references": {
+            "table": "users",
+            "column": "user_id",
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT"
+          },
+          "checks": [],
+          "description": "購買會員"
+        },
+        {
+          "name": "seller_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "FK"
+          ],
+          "references": {
+            "table": "seller_profiles",
+            "column": "user_id",
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT"
+          },
+          "checks": [],
+          "description": "訂單賣家"
+        },
+        {
+          "name": "total_amount",
+          "type": "numeric(18,2)",
+          "nullable": false,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [
+            "total_amount > 0 AND total_amount <> 'NaN'::numeric"
+          ],
+          "description": "下單時明細數量乘歷史單價之合計"
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "default": "'pending_payment'",
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "pending_payment／pending_delivery／delivered／completed／cancelled"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "訂單建立時間"
+        },
+        {
+          "name": "simulated_paid_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "買家模擬付款時間；非真實金流"
+        },
+        {
+          "name": "delivered_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "賣家標記已交付時間；非自動發貨證明"
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "買家確認完成時間"
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "交付前取消時間"
+        },
+        {
+          "name": "cancelled_by",
+          "type": "bigint",
+          "nullable": true,
+          "default": null,
+          "keys": [
+            "FK"
+          ],
+          "references": {
+            "table": "users",
+            "column": "user_id",
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT"
+          },
+          "checks": [],
+          "description": "取消者，僅能為該訂單買家或賣家"
+        },
+        {
+          "name": "cancel_reason",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "取消原因；取消時必填且不得為空白"
+        }
+      ],
+      "primary_key": [
+        "order_id"
+      ],
+      "checks": [
+        "buyer_id <> seller_id",
+        "status IN ('pending_payment','pending_delivery','delivered','completed','cancelled')",
+        "cancelled_by IS NULL OR cancelled_by IN (buyer_id, seller_id)",
+        "((status = 'cancelled' AND cancelled_at IS NOT NULL AND cancelled_by IS NOT NULL AND cancel_reason IS NOT NULL AND length(btrim(cancel_reason)) > 0) OR (status <> 'cancelled' AND cancelled_at IS NULL AND cancelled_by IS NULL AND cancel_reason IS NULL))",
+        "((status = 'pending_payment' AND simulated_paid_at IS NULL AND delivered_at IS NULL AND completed_at IS NULL) OR (status = 'pending_delivery' AND simulated_paid_at IS NOT NULL AND delivered_at IS NULL AND completed_at IS NULL) OR (status = 'delivered' AND simulated_paid_at IS NOT NULL AND delivered_at IS NOT NULL AND completed_at IS NULL) OR (status = 'completed' AND simulated_paid_at IS NOT NULL AND delivered_at IS NOT NULL AND completed_at IS NOT NULL) OR (status = 'cancelled' AND delivered_at IS NULL AND completed_at IS NULL))",
+        "simulated_paid_at IS NULL OR simulated_paid_at >= created_at",
+        "delivered_at IS NULL OR delivered_at >= simulated_paid_at",
+        "completed_at IS NULL OR completed_at >= delivered_at",
+        "cancelled_at IS NULL OR (cancelled_at >= created_at AND (simulated_paid_at IS NULL OR cancelled_at >= simulated_paid_at))"
+      ],
+      "indexes": [
+        [
+          "buyer_id"
+        ],
+        [
+          "seller_id"
+        ],
+        [
+          "cancelled_by"
+        ]
+      ]
+    },
+    {
+      "name": "order_items",
+      "label": "訂單明細",
+      "description": "Order 與 Product 的關聯實體；同一訂單同商品合併數量。",
+      "columns": [
+        {
+          "name": "order_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "PK",
+            "FK"
+          ],
+          "references": {
+            "table": "orders",
+            "column": "order_id",
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT"
+          },
+          "checks": [],
+          "description": "所屬訂單"
+        },
+        {
+          "name": "product_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "PK",
+            "FK"
+          ],
+          "references": {
+            "table": "products",
+            "column": "product_id",
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT"
+          },
+          "checks": [],
+          "description": "訂購商品"
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "nullable": false,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [
+            "quantity > 0"
+          ],
+          "description": "購買數量"
+        },
+        {
+          "name": "unit_price",
+          "type": "numeric(12,2)",
+          "nullable": false,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [
+            "unit_price > 0 AND unit_price <> 'NaN'::numeric"
+          ],
+          "description": "下單當時單價快照"
+        },
+        {
+          "name": "title_snapshot",
+          "type": "varchar(200)",
+          "nullable": false,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [
+            "length(btrim(title_snapshot)) > 0"
+          ],
+          "description": "下單當時商品標題快照"
+        }
+      ],
+      "primary_key": [
+        "order_id",
+        "product_id"
+      ],
+      "checks": [],
+      "indexes": [
+        [
+          "product_id"
+        ]
+      ]
+    },
+    {
+      "name": "ratings",
+      "label": "評價",
+      "description": "每筆已完成訂單至多一則評價；買賣雙方由訂單推導。",
+      "columns": [
+        {
+          "name": "rating_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "GENERATED ALWAYS AS IDENTITY",
+          "keys": [
+            "PK"
+          ],
+          "references": null,
+          "checks": [],
+          "description": "評價識別碼"
+        },
+        {
+          "name": "order_id",
+          "type": "bigint",
+          "nullable": false,
+          "default": null,
+          "keys": [
+            "UK",
+            "FK"
+          ],
+          "references": {
+            "table": "orders",
+            "column": "order_id",
+            "on_delete": "RESTRICT",
+            "on_update": "RESTRICT"
+          },
+          "checks": [],
+          "description": "被評價的已完成訂單"
+        },
+        {
+          "name": "score",
+          "type": "smallint",
+          "nullable": false,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [
+            "score BETWEEN 1 AND 5"
+          ],
+          "description": "評分，1 至 5 分"
+        },
+        {
+          "name": "comment",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "評價文字；可不填"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "CURRENT_TIMESTAMP",
+          "keys": [],
+          "references": null,
+          "checks": [],
+          "description": "建立評價時間"
+        }
+      ],
+      "primary_key": [
+        "rating_id"
+      ],
+      "checks": [],
+      "indexes": []
+    }
+  ],
+  "relationships": [
+    {
+      "id": "seller_profiles.user_id",
+      "child_table": "seller_profiles",
+      "child_column": "user_id",
+      "parent_table": "users",
+      "parent_column": "user_id",
+      "parent_cardinality": "1",
+      "child_cardinality": "0..1",
+      "identifying": true
+    },
+    {
+      "id": "products.seller_id",
+      "child_table": "products",
+      "child_column": "seller_id",
+      "parent_table": "seller_profiles",
+      "parent_column": "user_id",
+      "parent_cardinality": "1",
+      "child_cardinality": "0..N",
+      "identifying": false
+    },
+    {
+      "id": "products.game_id",
+      "child_table": "products",
+      "child_column": "game_id",
+      "parent_table": "games",
+      "parent_column": "game_id",
+      "parent_cardinality": "1",
+      "child_cardinality": "0..N",
+      "identifying": false
+    },
+    {
+      "id": "products.category_id",
+      "child_table": "products",
+      "child_column": "category_id",
+      "parent_table": "categories",
+      "parent_column": "category_id",
+      "parent_cardinality": "1",
+      "child_cardinality": "0..N",
+      "identifying": false
+    },
+    {
+      "id": "orders.buyer_id",
+      "child_table": "orders",
+      "child_column": "buyer_id",
+      "parent_table": "users",
+      "parent_column": "user_id",
+      "parent_cardinality": "1",
+      "child_cardinality": "0..N",
+      "identifying": false
+    },
+    {
+      "id": "orders.seller_id",
+      "child_table": "orders",
+      "child_column": "seller_id",
+      "parent_table": "seller_profiles",
+      "parent_column": "user_id",
+      "parent_cardinality": "1",
+      "child_cardinality": "0..N",
+      "identifying": false
+    },
+    {
+      "id": "orders.cancelled_by",
+      "child_table": "orders",
+      "child_column": "cancelled_by",
+      "parent_table": "users",
+      "parent_column": "user_id",
+      "parent_cardinality": "0..1",
+      "child_cardinality": "0..N",
+      "identifying": false
+    },
+    {
+      "id": "order_items.order_id",
+      "child_table": "order_items",
+      "child_column": "order_id",
+      "parent_table": "orders",
+      "parent_column": "order_id",
+      "parent_cardinality": "1",
+      "child_cardinality": "0..N",
+      "identifying": true
+    },
+    {
+      "id": "order_items.product_id",
+      "child_table": "order_items",
+      "child_column": "product_id",
+      "parent_table": "products",
+      "parent_column": "product_id",
+      "parent_cardinality": "1",
+      "child_cardinality": "0..N",
+      "identifying": true
+    },
+    {
+      "id": "ratings.order_id",
+      "child_table": "ratings",
+      "child_column": "order_id",
+      "parent_table": "orders",
+      "parent_column": "order_id",
+      "parent_cardinality": "1",
+      "child_cardinality": "0..1",
+      "identifying": false
+    }
+  ],
+  "business_rules_not_enforced_by_ddl": [
+    "每筆訂單至少一筆明細，且所有商品必屬訂單賣家。",
+    "訂單總額等於 SUM(quantity * unit_price)，快照建立後不可任意修改。",
+    "建立訂單驗證有效會員、商品 active、賣家資格及足夠庫存；原子扣庫存與寫入訂單。",
+    "取消僅可從 pending_payment 或 pending_delivery，由該訂單買家或賣家操作，庫存僅回補一次。",
+    "狀態轉移需驗證舊狀態及操作者；同行狀態CHECK只限制最終狀態內容，不驗證轉移。",
+    "僅訂單買家可對 completed 訂單新增評價，並可確認完成。",
+    "停權阻止新交易與新商品，既有訂單仍可收尾；blocked 商品不可由賣家自行重新上架。",
+    "模擬付款不處理真實資金；所有交易歷史保留，不硬刪除。"
+  ]
+}

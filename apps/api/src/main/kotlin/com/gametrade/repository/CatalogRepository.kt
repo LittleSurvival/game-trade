@@ -1,0 +1,196 @@
+package com.gametrade.repository
+
+import com.gametrade.config.getIsoTimestamp
+import com.gametrade.config.withConnection
+import com.gametrade.model.CatalogFiltersResponse
+import com.gametrade.model.CategoryDto
+import com.gametrade.model.GameDto
+import com.gametrade.model.ProductDetail
+import com.gametrade.model.ProductSummary
+import java.math.BigDecimal
+import java.sql.ResultSet
+import javax.sql.DataSource
+
+class CatalogRepository(private val dataSource: DataSource) {
+    fun getFilters(): CatalogFiltersResponse {
+        return dataSource.withConnection { conn ->
+            val games = mutableListOf<GameDto>()
+            conn.prepareStatement("SELECT game_id, name FROM games ORDER BY game_id ASC").use { stmt ->
+                stmt.executeQuery().use { rs ->
+                    while (rs.next()) {
+                        games.add(
+                            GameDto(
+                                gameId = rs.getLong("game_id"),
+                                name = rs.getString("name"),
+                            )
+                        )
+                    }
+                }
+            }
+
+            val categories = mutableListOf<CategoryDto>()
+            conn.prepareStatement("SELECT category_id, name FROM categories ORDER BY category_id ASC").use { stmt ->
+                stmt.executeQuery().use { rs ->
+                    while (rs.next()) {
+                        categories.add(
+                            CategoryDto(
+                                categoryId = rs.getLong("category_id"),
+                                name = rs.getString("name"),
+                            )
+                        )
+                    }
+                }
+            }
+
+            CatalogFiltersResponse(games = games, categories = categories)
+        }
+    }
+
+    fun searchActiveProducts(
+        gameId: Long?,
+        categoryId: Long?,
+        query: String?,
+        minPrice: BigDecimal?,
+        maxPrice: BigDecimal?,
+    ): List<ProductSummary> {
+        val conditions = mutableListOf(
+            "p.status = 'active'",
+            "u.account_status = 'active'",
+        )
+        val params = mutableListOf<Any>()
+
+        if (gameId != null) {
+            conditions.add("p.game_id = ?")
+            params.add(gameId)
+        }
+        if (categoryId != null) {
+            conditions.add("p.category_id = ?")
+            params.add(categoryId)
+        }
+        val trimmedQuery = query?.trim()?.takeIf { it.isNotEmpty() }
+        if (trimmedQuery != null) {
+            val pattern = "%$trimmedQuery%"
+            conditions.add(
+                "(p.title ILIKE ? OR COALESCE(p.description, '') ILIKE ? OR g.name ILIKE ? OR c.name ILIKE ? OR u.username ILIKE ?)"
+            )
+            repeat(5) { params.add(pattern) }
+        }
+        if (minPrice != null) {
+            conditions.add("p.price >= ?")
+            params.add(minPrice)
+        }
+        if (maxPrice != null) {
+            conditions.add("p.price <= ?")
+            params.add(maxPrice)
+        }
+
+        val sql = """
+            SELECT p.product_id, p.seller_id, u.username AS seller_username,
+                   p.game_id, g.name AS game_name,
+                   p.category_id, c.name AS category_name,
+                   p.title, p.description, p.price, p.stock, p.status, p.created_at
+            FROM products p
+            JOIN users u ON u.user_id = p.seller_id
+            JOIN games g ON g.game_id = p.game_id
+            JOIN categories c ON c.category_id = p.category_id
+            WHERE ${conditions.joinToString(" AND ")}
+            ORDER BY p.created_at DESC, p.product_id DESC
+        """.trimIndent()
+
+        return dataSource.withConnection { conn ->
+            conn.prepareStatement(sql).use { stmt ->
+                params.forEachIndexed { index, param ->
+                    when (param) {
+                        is Long -> stmt.setLong(index + 1, param)
+                        is String -> stmt.setString(index + 1, param)
+                        is BigDecimal -> stmt.setBigDecimal(index + 1, param)
+                        else -> stmt.setObject(index + 1, param)
+                    }
+                }
+                stmt.executeQuery().use { rs ->
+                    val results = mutableListOf<ProductSummary>()
+                    while (rs.next()) {
+                        results.add(rs.toProductSummary())
+                    }
+                    results
+                }
+            }
+        }
+    }
+
+    fun getProductDetail(productId: Long): ProductDetail? {
+        val sql = """
+            SELECT p.product_id, p.seller_id, u.username AS seller_username,
+                   u.account_status AS seller_account_status,
+                   p.game_id, g.name AS game_name,
+                   p.category_id, c.name AS category_name,
+                   p.title, p.description, p.price, p.stock, p.status, p.created_at,
+                   (
+                       SELECT AVG(r.score)::double precision
+                       FROM ratings r
+                       JOIN orders o ON o.order_id = r.order_id
+                       WHERE o.seller_id = p.seller_id
+                   ) AS seller_rating_avg,
+                   (
+                       SELECT COUNT(r.rating_id)::int
+                       FROM ratings r
+                       JOIN orders o ON o.order_id = r.order_id
+                       WHERE o.seller_id = p.seller_id
+                   ) AS seller_rating_count
+            FROM products p
+            JOIN users u ON u.user_id = p.seller_id
+            JOIN games g ON g.game_id = p.game_id
+            JOIN categories c ON c.category_id = p.category_id
+            WHERE p.product_id = ?
+        """.trimIndent()
+
+        return dataSource.withConnection { conn ->
+            conn.prepareStatement(sql).use { stmt ->
+                stmt.setLong(1, productId)
+                stmt.executeQuery().use { rs ->
+                    if (!rs.next()) {
+                        return@withConnection null
+                    }
+                    val avgValue = rs.getDouble("seller_rating_avg")
+                    val sellerRatingAvg = if (rs.wasNull()) null else avgValue
+                    ProductDetail(
+                        productId = rs.getLong("product_id"),
+                        sellerId = rs.getLong("seller_id"),
+                        sellerUsername = rs.getString("seller_username"),
+                        sellerAccountStatus = rs.getString("seller_account_status"),
+                        sellerRatingAvg = sellerRatingAvg,
+                        sellerRatingCount = rs.getInt("seller_rating_count"),
+                        gameId = rs.getLong("game_id"),
+                        gameName = rs.getString("game_name"),
+                        categoryId = rs.getLong("category_id"),
+                        categoryName = rs.getString("category_name"),
+                        title = rs.getString("title"),
+                        description = rs.getString("description"),
+                        price = rs.getBigDecimal("price").toDouble(),
+                        stock = rs.getInt("stock"),
+                        status = rs.getString("status"),
+                        createdAt = rs.getIsoTimestamp("created_at"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal fun ResultSet.toProductSummary(): ProductSummary {
+    return ProductSummary(
+        productId = getLong("product_id"),
+        sellerId = getLong("seller_id"),
+        sellerUsername = getString("seller_username"),
+        gameId = getLong("game_id"),
+        gameName = getString("game_name"),
+        categoryId = getLong("category_id"),
+        categoryName = getString("category_name"),
+        title = getString("title"),
+        description = getString("description"),
+        price = getBigDecimal("price").toDouble(),
+        stock = getInt("stock"),
+        status = getString("status"),
+        createdAt = getIsoTimestamp("created_at"),
+    )
+}

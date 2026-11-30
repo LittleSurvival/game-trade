@@ -1,0 +1,40 @@
+services:
+    postgres:
+        image: postgres:16-alpine
+        container_name: gametrade-postgres
+        environment:
+            POSTGRES_DB: gametrade
+            POSTGRES_USER: gametrade
+            POSTGRES_PASSWORD: gametrade_dev_password
+        ports:
+            - "5432:5432"
+        volumes:
+            - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+            - ./database/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+            - pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U gametrade -d gametrade"]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    api:
+        build:
+            context: ./apps/api
+            dockerfile: Dockerfile
+        container_name: gametrade-api
+        depends_on:
+            postgres:
+                condition: service_healthy
+        environment:
+            PORT: 8080
+            DATABASE_URL: jdbc:postgresql://postgres:5432/gametrade
+            DATABASE_USER: gametrade
+            DATABASE_PASSWORD: gametrade_dev_password
+            JWT_SECRET: dev-gametrade-secret-change-in-production-32chars
+            CORS_ORIGINS: http://localhost:5173
+        ports:
+            - "8080:8080"
+
+volumes:
+    pgdata:

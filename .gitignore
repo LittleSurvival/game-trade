@@ -1,0 +1,23 @@
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Gradle / Kotlin / JVM
+apps/api/.gradle/
+apps/api/.kotlin/
+apps/api/build/
+apps/api/out/
+
+# Node / Vite / React
+apps/web/node_modules/
+apps/web/dist/
+apps/web/.vite/
+npm-debug.log*
