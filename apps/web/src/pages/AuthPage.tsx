@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { extractErrorMessage } from '../utils/format';
 
@@ -35,6 +35,7 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
 export function AuthPage() {
     const { user, login, register } = useAuth();
     const navigate = useNavigate();
+    const { state } = useLocation();
 
     const [mode, setMode] = useState<'login' | 'register'>('login');
     const [identifier, setIdentifier] = useState('');
@@ -58,7 +59,12 @@ export function AuthPage() {
             } else {
                 await register(username.trim(), email.trim(), password);
             }
-            navigate('/');
+            const target = state?.returnTo;
+            if (typeof target === 'string' && /^\/(products\/\d+|orders|seller|profile)$/.test(target)) {
+                navigate(target, { replace: true, state: { marketSearch: state?.marketSearch } });
+            } else {
+                navigate('/', { replace: true });
+            }
         } catch (err) {
             setError(extractErrorMessage(err));
         } finally {
@@ -78,7 +84,7 @@ export function AuthPage() {
         <div className="page-container auth-page">
             <div className="auth-layout">
                 <div className="card auth-card">
-                    <div className="kicker">ACCOUNT ACCESS</div>
+                    <img className="auth-mark" src="/favicon.svg" width="44" alt="" />
                     <h1 className="page-title">
                         {mode === 'login' ? '登入 GameTrade' : '註冊新帳號'}
                     </h1>
@@ -118,7 +124,7 @@ export function AuthPage() {
                         </button>
                     </div>
 
-                    {error && <div className="alert alert-error">{error}</div>}
+                    {error && <div role="alert" className="alert alert-error">{error}</div>}
                     {demoHint && <div className="alert alert-success">{demoHint}</div>}
 
                     <form className="form-stack" onSubmit={handleSubmit}>
@@ -132,7 +138,7 @@ export function AuthPage() {
                                     type="text"
                                     required
                                     className="text-input"
-                                    placeholder="例如 Buyer01 或 buyer01@example.com"
+                                    placeholder="輸入帳號或電子郵件" autoComplete="username"
                                     value={identifier}
                                     onChange={(e) => setIdentifier(e.target.value)}
                                 />
@@ -144,7 +150,7 @@ export function AuthPage() {
                                         帳號名稱
                                     </label>
                                     <input
-                                        id="auth-username"
+                                        id="auth-username" autoComplete="username"
                                         type="text"
                                         required
                                         minLength={3}
@@ -160,7 +166,7 @@ export function AuthPage() {
                                         電子郵件
                                     </label>
                                     <input
-                                        id="auth-email"
+                                        id="auth-email" autoComplete="email"
                                         type="email"
                                         required
                                         className="text-input"
@@ -178,6 +184,7 @@ export function AuthPage() {
                             </label>
                             <input
                                 id="auth-password"
+                                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                                 type="password"
                                 required
                                 minLength={6}
@@ -202,31 +209,42 @@ export function AuthPage() {
                     </form>
                 </div>
 
-                <aside className="card demo-card">
-                    <div className="kicker">DEMO QUICK FILL</div>
-                    <h2 className="card-heading">測試帳號快速填入</h2>
-                    <p className="muted-sm">
-                        點擊以下預設測試帳號即可自動填入登入表單（統一密碼：
-                        <code>password123</code>）。
-                    </p>
+                {import.meta.env.DEV ? (
+                    <aside className="card demo-card">
+                        <div className="kicker">DEMO QUICK FILL</div>
+                        <h2 className="card-heading">測試帳號快速填入</h2>
+                        <p className="muted-sm">
+                            點擊以下預設測試帳號即可自動填入登入表單（統一密碼：
+                            <code>password123</code>）。
+                        </p>
 
-                    <div className="demo-account-list">
-                        {DEMO_ACCOUNTS.map((acc) => (
-                            <button
-                                key={acc.username}
-                                type="button"
-                                className="demo-account-btn"
-                                onClick={() => handleQuickFill(acc)}
-                            >
-                                <div className="demo-account-top">
-                                    <strong>{acc.username}</strong>
-                                    <span className="pill">{acc.roleLabel}</span>
-                                </div>
-                                <div className="demo-account-note">{acc.note}</div>
-                            </button>
-                        ))}
-                    </div>
-                </aside>
+                        <div className="demo-account-list">
+                            {DEMO_ACCOUNTS.map((acc) => (
+                                <button
+                                    key={acc.username}
+                                    type="button"
+                                    className="demo-account-btn"
+                                    onClick={() => handleQuickFill(acc)}
+                                >
+                                    <div className="demo-account-top">
+                                        <strong>{acc.username}</strong>
+                                        <span className="pill">{acc.roleLabel}</span>
+                                    </div>
+                                    <div className="demo-account-note">{acc.note}</div>
+                                </button>
+                            ))}
+                        </div>
+                    </aside>
+                ) : (
+                    <aside className="auth-art">
+                        <h2>交易前，先了解流程</h2>
+                        <ol>
+                            <li>同一位賣家的商品可合併下單。</li>
+                            <li>訂單採模擬付款，不會實際扣款。</li>
+                            <li>由賣家在平台外交付，收到後再確認完成並評價。</li>
+                        </ol>
+                    </aside>
+                )}
             </div>
         </div>
     );

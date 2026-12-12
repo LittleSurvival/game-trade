@@ -1,0 +1,354 @@
+.page-container.market { padding-top: 28px; }
+.market-banner {
+    isolation: isolate;
+    position: relative;
+    overflow: hidden;
+    border-radius: 20px;
+    color: #fff;
+    padding: 0 clamp(28px, 4vw, 60px);
+    min-height: clamp(252px, 22vw, 296px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: #1b1645;
+    box-shadow: inset 0 0 0 1px #c8bbff26;
+}
+.market-banner::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background:
+        linear-gradient(90deg, #100d30ad, #1b134480 30%, transparent 62%),
+        url('/art/valley.webp') right 45% / max(100%, 860px) auto no-repeat;
+}
+.market-banner h1 {
+    font-size: clamp(36px, 3.4vw, 48px);
+    letter-spacing: .015em;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    line-height: 1.24;
+    font-weight: 800;
+    text-shadow: 0 2px 8px #21133866;
+}
+.pixel-stars { width: .8em; align-self: flex-start; margin-top: .1em; }
+.market-banner p {
+    font-size: 15px;
+    color: #e3e1fa;
+    margin: 12px 0 26px;
+    letter-spacing: .035em;
+}
+.market-search {
+    width: min(460px, 52%);
+    display: flex;
+    align-items: center;
+    border-radius: 12px;
+    background: rgb(20 18 46 / 86%);
+    border: 1px solid #ffffff5c;
+    padding: 5px 5px 5px 17px;
+    gap: 12px;
+    color: #c9c8df;
+    box-shadow: 0 4px 18px #0b05232b;
+    transition: border-color .18s, box-shadow .18s;
+}
+.market-search:focus-within {
+    border-color: #d4c3ff;
+    box-shadow: 0 0 0 3px #997bf251;
+}
+.market-search input {
+    width: 0;
+    flex: 1;
+    font-size: 15px;
+    background: transparent;
+    color: white;
+    border: none;
+    outline: none;
+    padding: 0;
+    color-scheme: dark;
+}
+.market-search input::placeholder { color: #bdbbd6; }
+.market-search .btn { min-width: 84px; border-radius: 8px; }
+.game-tabs {
+    display: flex;
+    align-items: center;
+    gap: clamp(20px, 3vw, 42px);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    border-bottom: 1px solid var(--border-input);
+    margin: 12px 0 24px;
+}
+.game-tabs button, .view-switch button, .applied button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    transition: color .18s, background-color .18s;
+}
+.game-tabs button {
+    position: relative;
+    height: 66px;
+    gap: 10px;
+    padding: 0 3px;
+}
+.game-tabs button:hover, .view-switch button:hover { color: var(--ink-primary); }
+.game-tabs button[aria-pressed=true] { color: var(--accent-ink); font-weight: 700; }
+.game-tabs button[aria-pressed=true]::after {
+    content: '';
+    position: absolute;
+    height: 3px;
+    background: currentColor;
+    inset: auto 0 0;
+    border-radius: 3px 3px 0 0;
+}
+.game-tabs button:focus-visible { outline-offset: -3px; }
+.market-tools, .market-tools h2, .market-filters, .market-control, .price-menu > div, .applied {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.market-tools { margin: 0 0 18px; gap: 16px; }
+.market-tools h2 { margin: 0 auto 0 0; font-size: 23px; line-height: 1.35; }
+.market-tools h2 span {
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--bg-subtle);
+    color: var(--ink-secondary);
+    padding: 2px 8px;
+    border-radius: 6px;
+}
+.market-control, .view-switch {
+    background: var(--bg-surface);
+    color: var(--ink-secondary);
+    border: 1px solid var(--border-input);
+    border-radius: 9px;
+    height: 40px;
+}
+.market-control {
+    position: relative;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    gap: 8px;
+    padding: 0 12px;
+    transition: background .18s, border-color .18s;
+    white-space: nowrap;
+}
+.market-control:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.market-control.selected, .market-control[aria-expanded=true] {
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+    border-color: var(--accent-ring);
+}
+.market-control:focus-within { border-color: var(--accent-ink); box-shadow: 0 0 0 2px var(--accent-ring); }
+.market-control svg { font-size: 18px; pointer-events: none; }
+.market-control .caret { font-size: 13px; }
+.market-control select {
+    cursor: pointer;
+    appearance: none;
+    background: none;
+    border: none;
+    outline: none;
+    font: inherit;
+    field-sizing: content;
+    height: 100%;
+    min-width: 4em;
+    max-width: 12em;
+    margin: 0 -34px 0 -38px;
+    padding: 0 34px 0 38px;
+}
+.market-control option { background: var(--bg-surface); color: var(--ink-primary); }
+.price-filter { position: relative; }
+.price-menu {
+    position: absolute;
+    z-index: 3;
+    top: calc(100% + 9px);
+    right: 0;
+    width: min(300px, 90vw);
+    background: var(--bg-surface);
+    padding: 18px;
+    border-radius: 12px;
+    box-shadow: var(--shadow-md);
+    border: 1px solid var(--border-input);
+    font-size: 14px;
+}
+.price-menu > div { margin-top: 12px; }
+.price-menu .btn { flex: 1; }
+.price-menu input { min-width: 0; }
+.view-switch { display: flex; padding: 3px; }
+.view-switch button { border-radius: 6px; font-size: 20px; width: 35px; }
+.view-switch button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-ink); }
+.applied { flex-wrap: wrap; margin-bottom: 18px; }
+.applied button {
+    font-size: 13px;
+    color: var(--accent-ink);
+    padding: 5px 10px;
+    gap: 5px;
+    border-radius: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.applied button:not(.link-btn) { background: var(--accent-soft); }
+.applied button:hover { text-decoration: underline; }
+.listings {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 18px;
+}
+.listing {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-surface);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-card);
+    overflow: hidden;
+    box-shadow: var(--shadow-xs);
+    transition: transform .23s var(--ease-smooth), border-color .2s, box-shadow .2s;
+}
+.listing-art {
+    position: relative;
+    aspect-ratio: 1.61;
+    overflow: hidden;
+    background: var(--bg-subtle);
+}
+.listing-art img { width: 100%; height: 100%; display: block; object-fit: cover; transition: transform .35s var(--ease-smooth); }
+.listing-art span {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    background: #10101bce;
+    color: white;
+    backdrop-filter: blur(8px);
+    border: 1px solid #ffffff30;
+    padding: 3px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 6px;
+    max-width: calc(100% - 20px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.listing-body {
+    padding: 14px 16px 12px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.listing-game, .listing-footer, .listing-seller, .listing-stock {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ink-muted);
+    font-size: 13px;
+}
+.listing-game { font-size: 13.5px; font-weight: 500; }
+.listing-game .game-icon { width: 15px; height: 15px; }
+.listing h3 {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.45;
+    margin: 6px 0 10px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.listing-price { font-size: 21px; font-weight: 700; color: var(--accent-ink); margin-top: auto; }
+.listing-footer {
+    margin-top: 11px;
+    padding-top: 11px;
+    border-top: 1px solid var(--border-hairline);
+    justify-content: space-between;
+}
+.listing-seller { min-width: 0; color: var(--ink-secondary); }
+.listing-seller span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.listing-seller .player-icon { width: 19px; height: 19px; }
+.listing-stock { font-size: 12.5px; gap: 5px; }
+.listing-stock.danger-text { color: var(--danger-ink); }
+.listings.rows { grid-template-columns: 1fr; gap: 12px; }
+.rows .listing { flex-direction: row; }
+.rows .listing-art { width: 175px; }
+.rows .listing-body {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 0 18px;
+    padding-inline: 24px;
+}
+.rows .listing-game { align-self: end; }
+.rows h3 { grid-column: 1; align-self: start; }
+.rows .listing-footer, .rows .listing-price { grid-row: 1 / 3; margin: 0; }
+.rows .listing-price { grid-column: 3; text-align: right; }
+.rows .listing-footer { grid-column: 2; padding: 0; border: none; }
+@media (hover: hover) {
+    .listing:hover {
+        border-color: var(--accent-ink);
+        box-shadow: var(--shadow-sm);
+        transform: translateY(-3px);
+    }
+    .listing:hover img { transform: scale(1.04); }
+}
+@media (max-width: 1170px) {
+    .listings { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 940px) {
+    .listings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .game-tabs { gap: 20px; }
+    .market-banner::before {
+        background-image: linear-gradient(90deg, #100d30d9, #1b13449e 43%, transparent 85%), url('/art/valley.webp');
+    }
+    .rows .listing-footer { align-items: start; flex-direction: column; }
+}
+@media (max-width: 760px) {
+    .listings { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .market-tools { flex-wrap: wrap; gap: 14px; }
+    .market-filters { order: 3; width: 100%; }
+    .price-menu { right: auto; left: 50%; transform: translateX(-50%); }
+    .market-search { width: min(365px, 100%); }
+    .rows .listing-body { display: flex; align-items: stretch; gap: 0; padding: 10px 14px; }
+    .rows .listing-art { width: 32%; aspect-ratio: auto; }
+    .rows .listing-game { align-self: start; }
+    .rows .listing-footer { flex-direction: row; margin-top: 6px; align-items: center; }
+    .rows .listing-price { text-align: left; }
+}
+@media (max-width: 580px) {
+    .page-container.market { padding-top: 16px; }
+    .market-banner { padding: 24px 18px 18px; min-height: 220px; justify-content: space-between; border-radius: 14px; }
+    .market-banner::before {
+        background: linear-gradient(90deg, #140f32dd 0%, #18103999 49%, #18103935 70%, #18103915),
+            url('/art/valley.webp') 92% 45% / cover no-repeat;
+    }
+    .market-banner h1 { font-size: clamp(25px, 7vw, 34px); gap: 6px; }
+    .market-banner p { font-size: 13px; max-width: 12em; text-wrap: balance; margin: 10px 0 auto; line-height: 1.7; text-shadow: 0 1px 4px #0d0c1c; }
+    .market-search { padding: 4px 4px 4px 12px; gap: 6px; }
+    .market-search input { font-size: 14px; }
+    .market-search .btn { min-width: 60px; padding: 8px 12px; }
+    .game-tabs { margin: 4px 0 16px; gap: 16px; scrollbar-width: none; }
+    .game-tabs button { font-size: 14px; height: 56px; gap: 7px; }
+    .market-tools h2 { font-size: 20px; }
+    .market-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .market-control { font-size: 13px; justify-content: center; padding: 0 5px; gap: 5px; }
+    .market-control svg:not(.caret) { display: none; }
+    .market-control select { width: 100%; min-width: 0; padding: 0 18px 0 4px; margin: 0 -18px 0 0; text-align: center; }
+    .price-filter > button { width: 100%; }
+    .listings { gap: 12px; }
+    .listing-body { padding: 10px; }
+    .listing h3 { font-size: 15px; margin: 4px 0; }
+    .listing-game, .listing-footer span { font-size: 12px; gap: 4px; }
+    .listing-stock svg { display: none; }
+    .listing-price { font-size: 18px; }
+    .listing-footer { margin-top: 8px; padding-top: 8px; }
+    .listing-art span { top: 6px; left: 6px; padding: 2px 6px; font-size: 11px; }
+    .listing-seller .player-icon { width: 16px; height: 16px; }
+}

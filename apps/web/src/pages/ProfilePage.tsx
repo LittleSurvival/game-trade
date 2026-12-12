@@ -1,3 +1,4 @@
+import { PlayerIcon } from '../components/GameArt';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
@@ -6,7 +7,6 @@ import {
     ACCOUNT_STATUS_LABELS,
     extractErrorMessage,
     formatDateTime,
-    getAvatarInitial,
 } from '../utils/format';
 
 export function ProfilePage() {
@@ -48,12 +48,12 @@ export function ProfilePage() {
         return (
             <div className="page-container">
                 <div className="empty-card">
-                    <div className="kicker">ACCOUNT SETTINGS</div>
+                    <img src="/favicon.svg" width="60" alt="" />
                     <h2>請先登入以管理個人資料</h2>
                     <p className="muted-sm">
                         登入後可查看帳號身分、更新基本資料與變更登入密碼。
                     </p>
-                    <Link to="/auth" className="btn btn-primary">
+                    <Link to="/auth" state={{ returnTo: '/profile' }} className="btn btn-primary">
                         前往登入／註冊
                     </Link>
                 </div>
@@ -157,7 +157,7 @@ export function ProfilePage() {
             <section className="card profile-hero-card">
                 <div className="profile-hero-main">
                     <div className="profile-avatar-lg" aria-hidden="true">
-                        {getAvatarInitial(user.username)}
+                        <PlayerIcon id={user.userId} />
                     </div>
                     <div className="profile-identity">
                         <div className="profile-name-row">

@@ -280,10 +280,10 @@ export function OrdersPage() {
         return (
             <div className="page-container">
                 <div className="empty-card">
-                    <div className="kicker">ORDER MANAGEMENT</div>
+                    <img src="/favicon.svg" width="60" alt="" />
                     <h2>請先登入以檢視訂單</h2>
                     <p className="muted-sm">登入後即可檢視買家與賣家訂單並執行交易流程。</p>
-                    <Link to="/auth" className="btn btn-primary">
+                    <Link to="/auth" state={{ returnTo: '/orders' }} className="btn btn-primary">
                         前往登入／註冊
                     </Link>
                 </div>
@@ -367,7 +367,7 @@ export function OrdersPage() {
                     <h3>目前沒有符合條件的{role === 'buyer' ? '買家' : '賣家'}訂單</h3>
                     <p className="muted-sm">
                         {role === 'buyer'
-                            ? '可前往商品瀏覽頁面選購商品建立訂單。'
+                            ? '可前往商品市集選購商品建立訂單。'
                             : '當買家向您下單後，訂單會顯示在此處。'}
                     </p>
                     {role === 'buyer' && (
@@ -445,7 +445,7 @@ export function OrdersPage() {
                                     <table className="data-table compact-table">
                                         <thead>
                                             <tr>
-                                                <th>商品快照名稱</th>
+                                                <th>成交商品</th>
                                                 <th className="num-col">單價</th>
                                                 <th className="num-col">數量</th>
                                                 <th className="num-col">小計</th>

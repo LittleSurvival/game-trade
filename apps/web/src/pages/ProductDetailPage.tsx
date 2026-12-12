@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -9,14 +9,15 @@ import {
     extractErrorMessage,
     formatCurrency,
     formatDateTime,
-    getAvatarInitial,
-    getProductArtStyle,
-    getProductMonogram,
 } from '../utils/format';
+
+import { GameIcon, itemCover, PlayerIcon } from '../components/GameArt';
 
 export function ProductDetailPage() {
     const { productId } = useParams();
     const navigate = useNavigate();
+    const { state, pathname } = useLocation();
+    const back = { pathname: '/', search: state?.marketSearch || '' };
     const { user } = useAuth();
     const { addItem, setDrawerOpen } = useCart();
 
@@ -78,7 +79,7 @@ export function ProductDetailPage() {
                 <div className="empty-card">
                     <h3>無法檢視商品</h3>
                     <p className="muted-sm">{error ?? '找不到此商品'}</p>
-                    <Link to="/" className="btn btn-secondary">
+                    <Link to={back} className="btn btn-secondary">
                         返回商品列表
                     </Link>
                 </div>
@@ -142,37 +143,19 @@ export function ProductDetailPage() {
     return (
         <div className="page-container">
             <div className="breadcrumb">
-                <Link to="/" className="breadcrumb-link">
-                    ← 返回商品瀏覽
+                <Link to={back} className="breadcrumb-link">
+                    ← 返回商品市集
                 </Link>
             </div>
 
             <div className="detail-layout">
                 <div className="detail-visual-card">
-                    <div
-                        className="detail-art"
-                        style={getProductArtStyle(product.productId, product.gameName)}
-                    >
-                        <div className="product-art-grid" aria-hidden="true" />
-                        <div className="product-art-orb" aria-hidden="true" />
-                        <div className="detail-art-top">
-                            <span className="art-glass-pill">{product.gameName}</span>
-                            <span className="art-glass-pill">{product.categoryName}</span>
-                        </div>
-                        <div className="detail-art-emblem" aria-hidden="true">
-                            <span>
-                                {getProductMonogram(product.gameName, product.title)}
-                            </span>
-                        </div>
-                    </div>
-
+                    <img className="detail-art" src={itemCover(product)} alt="商品分類示意圖" />
                     <div className="seller-summary-box">
-                        <div className="kicker">SELLER PROFILE</div>
+                        <div className="kicker">賣家資訊</div>
                         <div className="seller-summary-row">
                             <div className="seller-summary-identity">
-                                <span className="user-avatar-sm" aria-hidden="true">
-                                    {getAvatarInitial(product.sellerUsername)}
-                                </span>
+                                <PlayerIcon id={product.sellerId} />
                                 <span className="seller-summary-name">
                                     {product.sellerUsername}
                                 </span>
@@ -203,7 +186,7 @@ export function ProductDetailPage() {
                 <div className="detail-content-card">
                     <div className="detail-meta-top">
                         <span className="product-tag">
-                            {product.gameName} ／ {product.categoryName}
+                            <GameIcon name={product.gameName} /> {product.gameName} ／ {product.categoryName}
                         </span>
                         <span className={`pill status-${product.status}`}>
                             {PRODUCT_STATUS_LABELS[product.status]}
@@ -229,7 +212,7 @@ export function ProductDetailPage() {
                                 : '賣家未提供額外商品說明。'}
                         </p>
                         <div className="muted-xs">
-                            上架時間：{formatDateTime(product.createdAt)}
+                            上架於 {formatDateTime(product.createdAt)} · 圖片為分類示意
                         </div>
                     </div>
 
@@ -242,6 +225,7 @@ export function ProductDetailPage() {
                                 <button
                                     type="button"
                                     className="qty-btn"
+                                    aria-label="減少數量"
                                     disabled={!canPurchase || quantity <= 1}
                                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                                 >
@@ -268,6 +252,7 @@ export function ProductDetailPage() {
                                 <button
                                     type="button"
                                     className="qty-btn"
+                                    aria-label="增加數量"
                                     disabled={!canPurchase || quantity >= product.stock}
                                     onClick={() =>
                                         setQuantity((q) => Math.min(product.stock, q + 1))
@@ -287,7 +272,7 @@ export function ProductDetailPage() {
                                 {!user && (
                                     <>
                                         {' '}
-                                        <Link to="/auth" className="inline-link">
+                                        <Link to="/auth" state={{ returnTo: pathname, marketSearch: state?.marketSearch }} className="inline-link">
                                             前往登入
                                         </Link>
                                     </>
@@ -310,6 +295,7 @@ export function ProductDetailPage() {
                             </div>
                         )}
 
+                        <p className="muted-sm">本平台採模擬付款，由賣家在平台外交付商品。</p>
                         <div className="purchase-actions">
                             <button
                                 type="button"

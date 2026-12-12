@@ -1,3 +1,4 @@
+import { itemCover } from './GameArt';
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
@@ -88,7 +89,7 @@ export function CartDrawer() {
                             exit={{ opacity: 0, scale: 0.95, y: 8 }}
                             transition={{ type: 'spring', stiffness: 420, damping: 30 }}
                         >
-                            <div className="kicker">SINGLE SELLER ORDER RULE</div>
+                            <div className="kicker">同一筆訂單限同一位賣家</div>
                             <h2 className="modal-title">選購清單已有其他賣家商品</h2>
                             <p className="modal-desc">
                                 每筆訂單僅能包含同一位賣家的商品。目前選購清單為賣家{' '}
@@ -139,7 +140,7 @@ export function CartDrawer() {
                         >
                             <div className="drawer-header">
                                 <div>
-                                    <div className="kicker">SELECTION LIST</div>
+                                    <div className="kicker">GameTrade</div>
                                     <h2 className="drawer-title">選購清單</h2>
                                 </div>
                                 <motion.button
@@ -209,6 +210,7 @@ export function CartDrawer() {
                                                         className="cart-item"
                                                     >
                                                         <div className="cart-item-head">
+                                                            <img className="cart-cover" alt="" src={itemCover(item)} />
                                                             <div>
                                                                 <div className="cart-item-tag">
                                                                     {item.gameName} ／{' '}

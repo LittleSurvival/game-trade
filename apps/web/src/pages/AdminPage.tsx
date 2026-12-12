@@ -236,7 +236,7 @@ export function AdminPage() {
                 <section className="card">
                     <div className="card-header-row">
                         <div>
-                            <div className="kicker">USER MODERATION</div>
+                            <div className="kicker">會員權限</div>
                             <h2 className="card-heading">會員帳號管理</h2>
                         </div>
                         <form className="inline-search" onSubmit={handleUserSearch}>
@@ -281,10 +281,10 @@ export function AdminPage() {
                                         const isSelf = u.userId === user.userId;
                                         return (
                                             <tr key={u.userId}>
-                                                <td className="num-cell">#{u.userId}</td>
-                                                <td className="cell-primary">{u.username}</td>
-                                                <td>{u.email}</td>
-                                                <td>
+                                                <td data-label="ID" className="num-cell">#{u.userId}</td>
+                                                <td data-label="帳號" className="cell-primary">{u.username}</td>
+                                                <td data-label="Email">{u.email}</td>
+                                                <td data-label="身分">
                                                     <div className="role-pills">
                                                         {u.isAdmin && (
                                                             <span className="pill pill-dark">
@@ -298,7 +298,7 @@ export function AdminPage() {
                                                         )}
                                                     </div>
                                                 </td>
-                                                <td>
+                                                <td data-label="帳號狀態">
                                                     <span
                                                         className={
                                                             u.accountStatus === 'suspended'
@@ -309,8 +309,8 @@ export function AdminPage() {
                                                         {ACCOUNT_STATUS_LABELS[u.accountStatus]}
                                                     </span>
                                                 </td>
-                                                <td>{formatDateTime(u.createdAt)}</td>
-                                                <td>
+                                                <td data-label="註冊時間">{formatDateTime(u.createdAt)}</td>
+                                                <td data-label="操作">
                                                     {isSelf ? (
                                                         <span className="muted-xs">目前登入帳號</span>
                                                     ) : u.accountStatus === 'active' ? (
@@ -351,7 +351,7 @@ export function AdminPage() {
                 <section className="card">
                     <div className="card-header-row">
                         <div>
-                            <div className="kicker">PRODUCT MODERATION</div>
+                            <div className="kicker">上架狀態</div>
                             <h2 className="card-heading">平台商品管理</h2>
                         </div>
 
@@ -365,10 +365,10 @@ export function AdminPage() {
                                 aria-label="篩選商品狀態"
                             >
                                 <option value="">全部狀態</option>
-                                <option value="active">販售中（active）</option>
-                                <option value="draft">草稿（draft）</option>
-                                <option value="inactive">已下架（inactive）</option>
-                                <option value="blocked">強制下架（blocked）</option>
+                                <option value="active">販售中</option>
+                                <option value="draft">草稿</option>
+                                <option value="inactive">已下架</option>
+                                <option value="blocked">強制下架</option>
                             </select>
                             <input
                                 type="text"
@@ -408,8 +408,8 @@ export function AdminPage() {
                                         const isBlocked = product.status === 'blocked';
                                         return (
                                             <tr key={product.productId}>
-                                                <td className="num-cell">#{product.productId}</td>
-                                                <td className="cell-primary">
+                                                <td data-label="ID" className="num-cell">#{product.productId}</td>
+                                                <td data-label="商品名稱" className="cell-primary">
                                                     <Link
                                                         to={`/products/${product.productId}`}
                                                         className="table-link"
@@ -417,22 +417,22 @@ export function AdminPage() {
                                                         {product.title}
                                                     </Link>
                                                 </td>
-                                                <td>
+                                                <td data-label="遊戲／分類">
                                                     {product.gameName} ／ {product.categoryName}
                                                 </td>
-                                                <td>{product.sellerUsername}</td>
-                                                <td className="num-cell">
+                                                <td data-label="賣家">{product.sellerUsername}</td>
+                                                <td data-label="價格" className="num-cell">
                                                     {formatCurrency(product.price)}
                                                 </td>
-                                                <td className="num-cell">{product.stock}</td>
-                                                <td>
+                                                <td data-label="庫存" className="num-cell">{product.stock}</td>
+                                                <td data-label="狀態">
                                                     <span
                                                         className={`pill status-${product.status}`}
                                                     >
                                                         {PRODUCT_STATUS_LABELS[product.status]}
                                                     </span>
                                                 </td>
-                                                <td>
+                                                <td data-label="操作">
                                                     {isBlocked ? (
                                                         <span className="muted-xs">已強制下架</span>
                                                     ) : (
@@ -462,7 +462,7 @@ export function AdminPage() {
                 <section className="card">
                     <div className="card-header-row">
                         <div>
-                            <div className="kicker">READ-ONLY AUDIT VIEW</div>
+                            <div className="kicker">訂單紀錄 · 唯讀</div>
                             <h2 className="card-heading">平台訂單總覽（唯讀）</h2>
                         </div>
 
@@ -506,10 +506,10 @@ export function AdminPage() {
                                 <tbody>
                                     {orders.map((order) => (
                                         <tr key={order.orderId}>
-                                            <td className="num-cell">#{order.orderId}</td>
-                                            <td>{order.buyerUsername}</td>
-                                            <td>{order.sellerUsername}</td>
-                                            <td>
+                                            <td data-label="訂單編號" className="num-cell">#{order.orderId}</td>
+                                            <td data-label="買家">{order.buyerUsername}</td>
+                                            <td data-label="賣家">{order.sellerUsername}</td>
+                                            <td data-label="商品明細">
                                                 <div className="admin-order-items">
                                                     {order.items.map((it, idx) => (
                                                         <div key={`${order.orderId}-${idx}`}>
@@ -523,15 +523,15 @@ export function AdminPage() {
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="num-cell">
+                                            <td data-label="總金額" className="num-cell">
                                                 {formatCurrency(order.totalAmount)}
                                             </td>
-                                            <td>
+                                            <td data-label="狀態">
                                                 <span className={`pill status-${order.status}`}>
                                                     {ORDER_STATUS_LABELS[order.status]}
                                                 </span>
                                             </td>
-                                            <td>{formatDateTime(order.createdAt)}</td>
+                                            <td data-label="建立時間">{formatDateTime(order.createdAt)}</td>
                                         </tr>
                                     ))}
                                 </tbody>

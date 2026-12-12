@@ -123,12 +123,12 @@ export function SellerPage() {
         return (
             <div className="page-container">
                 <div className="empty-card">
-                    <div className="kicker">SELLER CENTER</div>
+                    <img src="/favicon.svg" width="60" alt="" />
                     <h2>請先登入以使用賣家中心</h2>
                     <p className="muted-sm">
                         登入後可啟用賣家資格、上架虛擬商品及查看買家評價。
                     </p>
-                    <Link to="/auth" className="btn btn-primary">
+                    <Link to="/auth" state={{ returnTo: '/seller' }} className="btn btn-primary">
                         前往登入／註冊
                     </Link>
                 </div>
@@ -517,9 +517,9 @@ export function SellerPage() {
                                             }))
                                         }
                                     >
-                                        <option value="draft">草稿（draft）</option>
-                                        <option value="active">販售中（active）</option>
-                                        <option value="inactive">已下架（inactive）</option>
+                                        <option value="draft">草稿</option>
+                                        <option value="active">販售中</option>
+                                        <option value="inactive">已下架</option>
                                     </select>
                                 </div>
                             </div>
@@ -580,7 +580,7 @@ export function SellerPage() {
                                             const isBlocked = product.status === 'blocked';
                                             return (
                                                 <tr key={product.productId}>
-                                                    <td>
+                                                    <td data-label="商品">
                                                         <div className="cell-primary">
                                                             <Link
                                                                 to={`/products/${product.productId}`}
@@ -594,22 +594,22 @@ export function SellerPage() {
                                                             {formatDateTime(product.createdAt)}
                                                         </div>
                                                     </td>
-                                                    <td>
+                                                    <td data-label="遊戲／分類">
                                                         {product.gameName} ／{' '}
                                                         {product.categoryName}
                                                     </td>
-                                                    <td className="num-cell">
+                                                    <td data-label="價格" className="num-cell">
                                                         {formatCurrency(product.price)}
                                                     </td>
-                                                    <td className="num-cell">{product.stock}</td>
-                                                    <td>
+                                                    <td data-label="庫存" className="num-cell">{product.stock}</td>
+                                                    <td data-label="狀態">
                                                         <span
                                                             className={`pill status-${product.status}`}
                                                         >
                                                             {PRODUCT_STATUS_LABELS[product.status]}
                                                         </span>
                                                     </td>
-                                                    <td>
+                                                    <td data-label="操作">
                                                         {isBlocked ? (
                                                             <span className="locked-note">
                                                                 管理員強制下架，無法自行恢復

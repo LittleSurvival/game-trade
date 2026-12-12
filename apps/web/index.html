@@ -4,27 +4,18 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-        <meta name="theme-color" content="#4f46e5" />
+        <meta name="theme-color" content="#101018" />
         <title>GameTrade — 遊戲虛擬商品交易平台</title>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-        <link
-            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap"
-            rel="stylesheet"
-        />
+        <meta name="description" content="在 GameTrade 依遊戲、分類和價格尋找遊戲道具、素材、裝備與遊戲幣。課程專題採模擬付款。" />
+        <link rel="preload" as="image" href="/art/valley.webp" />
         <script>
             (function () {
                 try {
                     var stored = localStorage.getItem('gametrade_theme');
-                    var theme =
-                        stored === 'light' || stored === 'dark'
-                            ? stored
-                            : window.matchMedia('(prefers-color-scheme: dark)').matches
-                                ? 'dark'
-                                : 'light';
+                    var theme = stored === 'light' ? 'light' : 'dark';
                     document.documentElement.setAttribute('data-theme', theme);
                 } catch (e) {
-                    document.documentElement.setAttribute('data-theme', 'light');
+                    document.documentElement.setAttribute('data-theme', 'dark');
                 }
             })();
         </script>
