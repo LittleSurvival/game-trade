@@ -99,6 +99,11 @@
     box-sizing: border-box;
 }
 
+html {
+    scrollbar-gutter: stable;
+    scroll-padding-block: 80px 68px;
+}
+
 html,
 body {
     margin: 0;
@@ -1926,6 +1931,12 @@ code {
 }
 
 .site-footer {
+    /* Keep the footer in flow and at the same viewport edge across route and data changes. */
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex: none;
+    overflow-anchor: none;
     border-top: 1px solid var(--border-hairline);
     background: var(--bg-surface);
     margin-top: auto;
@@ -2149,7 +2160,11 @@ code {
     .orders-toolbar .tab-strip { margin-bottom: 0; }
     .order-card-head, .order-head-left { flex-wrap: wrap; }
     .filter-pill { padding: 7px 10px; font-size: 13px; }
-    .footer-inner { padding-block: 18px; }
+    .footer-inner { gap: 6px; font-size: 11px; }
+    .footer-brand { gap: 5px; font-size: 14px; }
+}
+@media (max-height: 960px), (max-width: 680px) {
+    .footer-inner { padding-block: 9px; }
 }
 @media (max-width: 380px) {
     .header-divider { display: none; }

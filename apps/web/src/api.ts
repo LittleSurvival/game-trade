@@ -103,9 +103,10 @@ async function request<T>(
         method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
         body?: unknown;
         params?: Record<string, string | undefined>;
+        signal?: AbortSignal;
     } = {},
 ): Promise<T> {
-    const { method = 'GET', body, params } = options;
+    const { method = 'GET', body, params, signal } = options;
     const headers: Record<string, string> = {};
     const token = getStoredToken();
 
@@ -133,10 +134,12 @@ async function request<T>(
             try {
                 response = await fetch(url, {
                     method,
+                    signal,
                     headers,
                     body: body !== undefined ? JSON.stringify(body) : undefined,
                 });
             } catch {
+                signal?.throwIfAborted();
                 if (attempt < maxRetries) {
                     if (!markedSlow) {
                         markedSlow = true;
@@ -255,8 +258,9 @@ export const api = {
         return request<CatalogFiltersResponse>('/api/catalog/filters');
     },
 
-    getCatalogProducts(params: CatalogQueryParams) {
+    getCatalogProducts(params: CatalogQueryParams, signal?: AbortSignal) {
         return request<{ products: ProductSummary[] }>('/api/catalog/products', {
+            signal,
             params: {
                 gameId: params.gameId,
                 categoryId: params.categoryId,

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
     ArrowsDownUp, CaretDown, GameController, List, MagnifyingGlass, Package,
@@ -9,6 +10,65 @@ import { GameIcon, itemCover, PixelStars, PlayerIcon } from '../components/GameA
 import type { CatalogFiltersResponse, ProductSummary } from '../types';
 import { extractErrorMessage, formatCurrency } from '../utils/format';
 import './market.css';
+
+function MarketSearch({ query, onSearch }: { query: string; onSearch: (q: string) => void }) {
+    const [draft, setDraft] = useState(query);
+    useLayoutEffect(() => setDraft(query), [query]);
+
+    const submit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const term = draft.trim();
+        setDraft(term);
+        onSearch(term);
+    };
+
+    return (
+        <form role="search" className="market-search" onSubmit={submit}>
+            <MagnifyingGlass size={22} aria-hidden="true" />
+            <input type="search" name="q" value={draft} onChange={e => setDraft(e.target.value)}
+                aria-label="搜尋商品" placeholder="搜尋商品、遊戲或賣家" />
+            <button type="submit" className="btn btn-primary">搜尋</button>
+        </form>
+    );
+}
+
+function GameTabs({ games, value, onChange }: {
+    games: CatalogFiltersResponse['games'];
+    value: string;
+    onChange: (id: string) => void;
+}) {
+    const strip = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        const bar = strip.current;
+        const active = bar?.querySelector<HTMLButtonElement>('[aria-pressed=true]');
+        if (!bar || !active) return;
+        // Scroll only the horizontal strip, never the document above the results.
+        const left = active.offsetLeft;
+        if (left < bar.scrollLeft || left + active.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+            bar.scrollTo({ left: left - (bar.clientWidth - active.offsetWidth) / 2 });
+        }
+    }, [value, games]);
+
+    const options = [{ gameId: '', name: '全部遊戲' }, ...games];
+    return (
+        <motion.div ref={strip} layoutScroll className="game-tabs" role="group" aria-label="選擇遊戲">
+            {options.map(({ gameId, name }) => {
+                const selected = String(gameId) === value;
+                return (
+                    <button key={gameId} aria-pressed={selected}
+                        onClick={() => onChange(selected ? '' : String(gameId))}>
+                        {gameId === '' ? <GameController size={22} weight="fill" /> : <GameIcon name={name} />}
+                        {name}
+                        {selected && (
+                            <motion.span layoutId="game-indicator" className="game-indicator"
+                                transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }} />
+                        )}
+                    </button>
+                );
+            })}
+        </motion.div>
+    );
+}
 
 function PriceFilter({ min, max, apply }: {
     min: string;
@@ -107,9 +167,7 @@ function Listing({ item }: { item: ProductSummary }) {
 
 export function HomePage() {
     const [{ games, categories }, setFilters] = useState<CatalogFiltersResponse>({ games: [], categories: [] });
-    const [products, setProducts] = useState<ProductSummary[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
+    const [result, setResult] = useState<{ key: string; products: ProductSummary[]; error?: string }>();
     const [filtersFailed, setFiltersFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [params, setParams] = useSearchParams();
@@ -122,13 +180,19 @@ export function HomePage() {
     const list = params.get('view') === 'list';
     const hasFilters = Boolean(q || gameId || categoryId || minPrice || maxPrice);
 
+    // Keep the last complete set mounted until its replacement is ready.
+    const queryKey = JSON.stringify([gameId, categoryId, q, minPrice, maxPrice, attempt]);
+    const loading = result?.key !== queryKey;
+    const products = result?.products ?? [];
+    const error = result?.error;
+
     const change = (fields: Record<string, string>) => {
         const next = new URLSearchParams(params);
         for (const [key, value] of Object.entries(fields)) {
             if (value) next.set(key, value);
             else next.delete(key);
         }
-        setParams(next);
+        if (next.toString() !== params.toString()) setParams(next);
     };
     const reset = () => change({ q: '', game: '', category: '', min: '', max: '' });
     const retry = () => setAttempt(n => n + 1);
@@ -143,15 +207,17 @@ export function HomePage() {
     }, [attempt]);
 
     useEffect(() => {
-        let active = true;
-        setError('');
-        setLoading(true);
-        api.getCatalogProducts({ gameId, categoryId, q, minPrice, maxPrice })
-            .then(data => { if (active) setProducts(data.products); })
-            .catch(err => { if (active) setError(extractErrorMessage(err)); })
-            .finally(() => { if (active) setLoading(false); });
-        return () => { active = false; };
-    }, [gameId, categoryId, q, minPrice, maxPrice, attempt]);
+        const controller = new AbortController();
+        const { signal } = controller;
+        api.getCatalogProducts({ gameId, categoryId, q, minPrice, maxPrice }, signal)
+            .then(data => {
+                if (!signal.aborted) setResult({ key: queryKey, products: data.products });
+            })
+            .catch(err => {
+                if (!signal.aborted) setResult({ key: queryKey, products: [], error: extractErrorMessage(err) });
+            });
+        return () => controller.abort();
+    }, [gameId, categoryId, q, minPrice, maxPrice, queryKey]);
 
     const sorted = sort === 'asc' || sort === 'desc'
         ? [...products].sort((a, b) => sort === 'asc' ? a.price - b.price : b.price - a.price)
@@ -162,31 +228,10 @@ export function HomePage() {
             <section className="market-banner">
                 <h1>探索遊戲市集<PixelStars /></h1>
                 <p>從稀有道具到傳說裝備，<wbr />找到你的下一件寶物。</p>
-                <form role="search" className="market-search" onSubmit={e => {
-                    e.preventDefault();
-                    change({ q: String(new FormData(e.currentTarget).get('q')).trim() });
-                }}>
-                    <MagnifyingGlass size={22} aria-hidden="true" />
-                    <input type="search" key={q} name="q" defaultValue={q} aria-label="搜尋商品"
-                        placeholder="搜尋商品、遊戲或賣家" />
-                    <button type="submit" className="btn btn-primary">搜尋</button>
-                </form>
+                <MarketSearch query={q} onSearch={q => change({ q })} />
             </section>
 
-            <div className="game-tabs" role="group" aria-label="選擇遊戲">
-                <button aria-pressed={!gameId} onClick={() => change({ game: '' })}>
-                    <GameController size={22} weight="fill" />全部遊戲
-                </button>
-                {games.map(game => {
-                    const selected = String(game.gameId) === gameId;
-                    return (
-                        <button key={game.gameId} aria-pressed={selected}
-                            onClick={() => change({ game: selected ? '' : String(game.gameId) })}>
-                            <GameIcon name={game.name} />{game.name}
-                        </button>
-                    );
-                })}
-            </div>
+            <GameTabs games={games} value={gameId} onChange={game => change({ game })} />
             {filtersFailed && !error && (
                 <div className="alert alert-error" role="alert">無法載入遊戲與分類
                     <button className="link-btn" onClick={retry}>重新載入</button>
@@ -194,9 +239,20 @@ export function HomePage() {
             )}
             <section aria-label="商品列表">
                 <div className="market-tools">
-                    <h2 aria-live="polite">{hasFilters ? '篩選結果' : '全部商品'}
-                        {!loading && !error && <span>{products.length}</span>}
+                    <h2 aria-live="polite" aria-busy={loading}>{hasFilters ? '篩選結果' : '全部商品'}
+                        {result && !error && <span>{products.length}</span>}
                     </h2>
+                    {hasFilters && (
+                        <div className="applied">
+                            {q && <button onClick={() => change({ q: '' })} title={q}>
+                                <span>「{q}」</span><X />
+                            </button>}
+                            {(minPrice || maxPrice) && <button onClick={() => change({ min: '', max: '' })}>
+                                <span>NT$ {minPrice || 0} – {maxPrice || '不限'}</span><X />
+                            </button>}
+                            <button className="link-btn" onClick={reset}>清除篩選</button>
+                        </div>
+                    )}
                     <div className="market-filters">
                         <label className={categoryId ? 'market-control selected' : 'market-control'}>
                             <Stack />
@@ -227,43 +283,49 @@ export function HomePage() {
                         </button>
                     </div>
                 </div>
-                {hasFilters && (
-                    <div className="applied">
-                        {q && <button onClick={() => change({ q: '' })}>「{q}」<X /></button>}
-                        {(minPrice || maxPrice) && <button onClick={() => change({ min: '', max: '' })}>
-                            NT$ {minPrice || 0} – {maxPrice || '不限'} <X />
-                        </button>}
-                        <button className="link-btn" onClick={reset}>清除篩選</button>
-                    </div>
-                )}
-                {error ? (
-                    <div className="empty-card" role="alert">
-                        <WarningCircle size={34} /><h3>商品載入失敗</h3><p className="muted-sm">{error}</p>
-                        <button className="btn btn-secondary" onClick={retry}>重新載入</button>
-                    </div>
-                ) : loading ? (
-                    <div className="listings" aria-label="正在載入商品列表" aria-busy="true">
-                        {[0, 1, 2, 3, 4].map(idx => (
-                            <div key={idx} className="skeleton-card">
-                                <div className="skeleton-art shimmer" />
-                                <div className="skeleton-body">
-                                    <div className="skeleton-line short shimmer" />
-                                    <div className="skeleton-line title shimmer" />
-                                    <div className="skeleton-line meta shimmer" />
+                <div className="market-results" aria-busy={loading}>
+                    <AnimatePresence initial={false} mode="popLayout">
+                        <motion.div
+                            key={`${result?.key}:${sort}:${list}`}
+                            className="result-set"
+                            inert={Boolean(result && loading)}
+                            initial={{ opacity: 0, y: 5 }}
+                            animate={{ opacity: 1, y: 0, transition: { duration: 0.2, ease: 'easeOut' } }}
+                            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                        >
+                            {error ? (
+                                <div className="empty-card" role="alert">
+                                    <WarningCircle size={34} /><h3>商品載入失敗</h3>
+                                    <p className="muted-sm">{error}</p>
+                                    <button className="btn btn-secondary" onClick={retry}>重新載入</button>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
-                ) : sorted.length === 0 ? (
-                    <div className="empty-card" role="status">
-                        <MagnifyingGlass size={32} /><h3>{hasFilters ? '找不到符合條件的商品' : '目前沒有上架商品'}</h3>
-                        {hasFilters && <button className="btn btn-secondary" onClick={reset}>檢視全部商品</button>}
-                    </div>
-                ) : (
-                    <div className={list ? 'listings rows' : 'listings'}>
-                        {sorted.map(item => <Listing key={item.productId} item={item} />)}
-                    </div>
-                )}
+                            ) : !result ? (
+                                <div className="listings" aria-label="正在載入商品列表">
+                                    {[0, 1, 2, 3, 4].map(idx => (
+                                        <div key={idx} className="skeleton-card">
+                                            <div className="skeleton-art shimmer" />
+                                            <div className="skeleton-body">
+                                                <div className="skeleton-line short shimmer" />
+                                                <div className="skeleton-line title shimmer" />
+                                                <div className="skeleton-line meta shimmer" />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : sorted.length === 0 ? (
+                                <div className="empty-card" role="status">
+                                    <MagnifyingGlass size={32} />
+                                    <h3>{hasFilters ? '找不到符合條件的商品' : '目前沒有上架商品'}</h3>
+                                    {hasFilters && <button className="btn btn-secondary" onClick={reset}>檢視全部商品</button>}
+                                </div>
+                            ) : (
+                                <div className={list ? 'listings rows' : 'listings'}>
+                                    {sorted.map(item => <Listing key={item.productId} item={item} />)}
+                                </div>
+                            )}
+                        </motion.div>
+                    </AnimatePresence>
+                </div>
             </section>
         </div>
     );

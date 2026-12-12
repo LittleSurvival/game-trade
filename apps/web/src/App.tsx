@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api, subscribeWakingState } from './api';
@@ -19,34 +19,31 @@ const AuthPage = lazy(() => import('./pages/AuthPage').then(page => ({ default: 
 function AnimatedRoutes() {
     const location = useLocation();
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         window.scrollTo(0, 0);
     }, [location.pathname]);
 
     return (
-        <AnimatePresence mode="wait">
+        <Suspense fallback={<div className="loading-state" role="status">載入中…</div>}>
             <motion.div
                 key={location.pathname}
                 className="page-transition-frame"
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 5 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             >
-                <Suspense fallback={<div className="loading-state" role="status">載入中…</div>}>
-                    <Routes location={location}>
-                        <Route path="/" element={<HomePage />} />
-                        <Route path="/products/:productId" element={<ProductDetailPage />} />
-                        <Route path="/auth" element={<AuthPage />} />
-                        <Route path="/profile" element={<ProfilePage />} />
-                        <Route path="/seller" element={<SellerPage />} />
-                        <Route path="/orders" element={<OrdersPage />} />
-                        <Route path="/admin" element={<AdminPage />} />
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                </Suspense>
+                <Routes location={location}>
+                    <Route path="/" element={<HomePage />} />
+                    <Route path="/products/:productId" element={<ProductDetailPage />} />
+                    <Route path="/auth" element={<AuthPage />} />
+                    <Route path="/profile" element={<ProfilePage />} />
+                    <Route path="/seller" element={<SellerPage />} />
+                    <Route path="/orders" element={<OrdersPage />} />
+                    <Route path="/admin" element={<AdminPage />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
             </motion.div>
-        </AnimatePresence>
+        </Suspense>
     );
 }
 
@@ -93,7 +90,7 @@ export function App() {
                                 </main>
                                 <footer className="site-footer">
                                     <div className="footer-inner">
-                                        <span className="footer-brand"><img src="/favicon.svg" alt="" width="22" /> GameTrade</span>
+                                        <span className="footer-brand"><img src="/favicon.svg" alt="" width="22" height="20" /> GameTrade</span>
                                         <span>課程專題 · 所有付款皆為模擬交易</span>
                                     </div>
                                 </footer>
