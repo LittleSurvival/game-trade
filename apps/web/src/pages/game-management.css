@@ -1,0 +1,42 @@
+.game-panel .card-header-row { align-items: center; }
+.game-panel .card-header-row .kicker { margin-bottom: 5px; }
+.game-panel .inline-search { flex-wrap: nowrap; }
+.game-panel .inline-search input { min-width: 0; }
+.game-panel .data-table th:last-child { width: 210px; }
+.game-panel .data-table td { padding-block: 16px; }
+.game-preview, .game-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.game-preview {
+    color: var(--ink-primary);
+    width: fit-content;
+    font-size: 15px;
+    font-weight: 600;
+    transition: color .18s;
+}
+.game-preview svg { flex: none; }
+.game-preview svg:last-child { color: var(--ink-muted); }
+.game-preview:hover, .game-preview:hover svg:last-child { color: var(--accent-ink); }
+.game-actions { flex-wrap: wrap; gap: 8px; }
+.game-actions .btn { min-height: 34px; font-size: 13px; }
+.game-panel .alert { overflow-wrap: anywhere; }
+.game-dialog {
+    width: min(460px, 100% - 32px);
+    color: var(--ink-primary);
+    overflow-wrap: anywhere;
+}
+.game-dialog::backdrop { background: var(--backdrop-overlay); }
+.game-dialog .alert { margin: 0; }
+@media (max-width: 680px) {
+    .tab-strip.admin-tabs {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .game-panel .inline-search input { flex: 1 1 0; }
+    .game-panel .inline-search .btn { padding-inline: 10px; }
+    .game-dialog { padding: 20px; }
+    .game-actions .btn { padding-inline: 8px; }
+}

@@ -104,6 +104,14 @@
     padding: 0 3px;
 }
 .game-tabs button:hover, .view-switch button:hover { color: var(--ink-primary); }
+.game-tab-name {
+    max-width: min(240px, 60vw);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+@media (hover: hover) and (pointer: fine) {
+    .game-tabs { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+}
 .game-tabs button[aria-pressed=true] { color: var(--accent-ink); }
 @media (prefers-reduced-motion: no-preference) {
     .game-tabs { scroll-behavior: smooth; }

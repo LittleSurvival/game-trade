@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { GameManagement } from './GameManagement';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import type {
@@ -19,10 +20,18 @@ import {
     formatDateTime,
 } from '../utils/format';
 
+const tabs = [
+    { id: 'users', label: '會員管理' },
+    { id: 'games', label: '遊戲管理' },
+    { id: 'products', label: '商品管理' },
+    { id: 'orders', label: '平台訂單總覽' },
+];
+
 export function AdminPage() {
     const { user, loading: authLoading } = useAuth();
 
-    const [activeTab, setActiveTab] = useState<'users' | 'products' | 'orders'>('users');
+    const [params, setParams] = useSearchParams();
+    const activeTab = tabs.find(tab => tab.id === params.get('tab'))?.id ?? 'users';
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
 
@@ -98,17 +107,19 @@ export function AdminPage() {
     }, [user?.isAdmin, orderStatus]);
 
     useEffect(() => {
-        if (!user?.isAdmin) {
+        if (!user?.isAdmin || user.accountStatus !== 'active') {
             return;
         }
+        setError(null);
+        setNotice(null);
         if (activeTab === 'users') {
             void loadUsers();
         } else if (activeTab === 'products') {
             void loadProducts();
-        } else {
+        } else if (activeTab === 'orders') {
             void loadOrders();
         }
-    }, [user?.isAdmin, activeTab, loadUsers, loadProducts, loadOrders]);
+    }, [user?.isAdmin, user?.accountStatus, activeTab, loadUsers, loadProducts, loadOrders]);
 
     if (authLoading) {
         return (
@@ -118,13 +129,18 @@ export function AdminPage() {
         );
     }
 
-    if (!user || !user.isAdmin) {
+    if (!user?.isAdmin || user.accountStatus !== 'active') {
         return (
             <div className="page-container">
                 <div className="empty-card">
                     <div className="kicker">ADMINISTRATION</div>
-                    <h2>無權限存取管理員後台</h2>
-                    <p className="muted-sm">此頁面僅限具備平台管理員權限的帳號使用。</p>
+                    <h2>{user ? '無權限存取管理員後台' : '請先登入管理員後台'}</h2>
+                    <p className="muted-sm">請使用狀態正常的管理員帳號登入。</p>
+                    {!user && (
+                        <Link className="btn btn-primary" to="/auth" state={{ returnTo: `/admin?tab=${activeTab}` }}>
+                            前往登入
+                        </Link>
+                    )}
                     <Link to="/" className="btn btn-secondary">
                         返回首頁
                     </Link>
@@ -189,48 +205,26 @@ export function AdminPage() {
                 <div className="kicker">PLATFORM ADMINISTRATION</div>
                 <h1 className="page-title">管理員後台</h1>
                 <p className="page-subtitle">
-                    管理平台會員狀態、稽核違規商品與檢視全平台交易紀錄
+                    管理會員與遊戲清單、稽核商品並檢視平台交易紀錄
                 </p>
             </section>
 
-            <div className="tab-strip">
-                <button
-                    type="button"
-                    className={activeTab === 'users' ? 'tab-btn active' : 'tab-btn'}
-                    onClick={() => {
-                        setActiveTab('users');
-                        setError(null);
-                        setNotice(null);
-                    }}
-                >
-                    會員管理
-                </button>
-                <button
-                    type="button"
-                    className={activeTab === 'products' ? 'tab-btn active' : 'tab-btn'}
-                    onClick={() => {
-                        setActiveTab('products');
-                        setError(null);
-                        setNotice(null);
-                    }}
-                >
-                    商品管理
-                </button>
-                <button
-                    type="button"
-                    className={activeTab === 'orders' ? 'tab-btn active' : 'tab-btn'}
-                    onClick={() => {
-                        setActiveTab('orders');
-                        setError(null);
-                        setNotice(null);
-                    }}
-                >
-                    平台訂單總覽
-                </button>
+            <div className="tab-strip admin-tabs" role="group" aria-label="管理功能">
+                {tabs.map(({ id, label }) => (
+                    <button key={id} type="button" aria-pressed={activeTab === id}
+                        className={activeTab === id ? 'tab-btn active' : 'tab-btn'}
+                        onClick={() => setParams({ tab: id })}>
+                        {label}
+                    </button>
+                ))}
             </div>
 
-            {error && <div className="alert alert-error">{error}</div>}
-            {notice && <div className="alert alert-success">{notice}</div>}
+            {activeTab === 'games' ? <GameManagement /> : (
+                <>
+                    {error && <div className="alert alert-error">{error}</div>}
+                    {notice && <div className="alert alert-success">{notice}</div>}
+                </>
+            )}
 
             {activeTab === 'users' && (
                 <section className="card">

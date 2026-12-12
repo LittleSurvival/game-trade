@@ -182,6 +182,6 @@ fun Application.configureGameTrade(
         sellerRoutes(productRepository, ratingRepository)
         orderRoutes(orderRepository)
         ratingRoutes(ratingRepository)
-        adminRoutes(userRepository, productRepository, orderRepository)
+        adminRoutes(userRepository, productRepository, orderRepository, catalogRepository)
     }
 }

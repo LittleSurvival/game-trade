@@ -27,6 +27,11 @@ export interface GameOption {
     name: string;
 }
 
+export interface AdminGame extends GameOption {
+    productCount: number;
+    activeProductCount: number;
+}
+
 export interface CategoryOption {
     categoryId: number;
     name: string;

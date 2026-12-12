@@ -157,3 +157,11 @@ npm run build
 * **OMS（訂單）**：`POST /api/orders`、`GET /api/orders?role=buyer|seller`、`GET /api/orders/{orderId}`、`POST /api/orders/{orderId}/pay`、`POST /api/orders/{orderId}/deliver`、`POST /api/orders/{orderId}/complete`、`POST /api/orders/{orderId}/cancel`
 * **RMS（評價）**：`POST /api/orders/{orderId}/rating`
 * **ADMS（管理員）**：`GET /api/admin/users`、`PATCH /api/admin/users/{userId}/status`、`GET /api/admin/products`、`POST /api/admin/products/{productId}/block`、`GET /api/admin/orders`
+* **ADMS 遊戲管理**（`/admin?tab=games`）由正常狀態的管理員操作。市集與賣家上架表單共用 `GET /api/catalog/filters` 的遊戲清單。
+
+| API | 行為 |
+| --- | --- |
+| `GET /api/admin/games` | 列出遊戲、全部商品數與市集販售中商品數，含尚無商品的遊戲 |
+| `POST /api/admin/games` | 以 `{"name":"遊戲名稱"}` 新增，去除前後空白後須為 1 至 100 字，名稱重複回傳 409 |
+| `PATCH /api/admin/games/{gameId}` | 以相同格式更新名稱，保留原遊戲 ID 與商品關聯 |
+| `DELETE /api/admin/games/{gameId}` | 刪除未關聯商品的遊戲。任何狀態的商品仍引用該遊戲時回傳 409 |

@@ -23,7 +23,7 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
     {
         username: 'Admin01',
         roleLabel: '平台管理員',
-        note: '可進入管理員後台管理會員、商品與檢視訂單',
+        note: '可管理會員、遊戲與商品，並檢視訂單',
     },
     {
         username: 'Suspended1',
@@ -60,7 +60,7 @@ export function AuthPage() {
                 await register(username.trim(), email.trim(), password);
             }
             const target = state?.returnTo;
-            if (typeof target === 'string' && /^\/(products\/\d+|orders|seller|profile)$/.test(target)) {
+            if (typeof target === 'string' && /^\/(products\/\d+|orders|seller|profile|admin\?tab=(users|games|products|orders))$/.test(target)) {
                 navigate(target, { replace: true, state: { marketSearch: state?.marketSearch } });
             } else {
                 navigate('/', { replace: true });

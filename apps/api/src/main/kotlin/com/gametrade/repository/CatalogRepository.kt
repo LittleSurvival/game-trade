@@ -2,16 +2,88 @@ package com.gametrade.repository
 
 import com.gametrade.config.getIsoTimestamp
 import com.gametrade.config.withConnection
+import com.gametrade.model.AdminGame
+import com.gametrade.model.ApiException
 import com.gametrade.model.CatalogFiltersResponse
 import com.gametrade.model.CategoryDto
 import com.gametrade.model.GameDto
 import com.gametrade.model.ProductDetail
 import com.gametrade.model.ProductSummary
+import io.ktor.http.HttpStatusCode
 import java.math.BigDecimal
 import java.sql.ResultSet
+import java.sql.SQLException
 import javax.sql.DataSource
 
 class CatalogRepository(private val dataSource: DataSource) {
+    fun listAdminGames(): List<AdminGame> = dataSource.withConnection { conn ->
+        val sql = """
+            SELECT g.game_id, g.name, COUNT(p.product_id) AS product_count,
+                   COUNT(*) FILTER (WHERE p.status = 'active' AND u.account_status = 'active') AS active_count
+            FROM games g
+            LEFT JOIN products p ON p.game_id = g.game_id
+            LEFT JOIN users u ON u.user_id = p.seller_id
+            GROUP BY g.game_id
+            ORDER BY g.game_id
+        """.trimIndent()
+        conn.prepareStatement(sql).use { stmt ->
+            stmt.executeQuery().use { rs ->
+                buildList {
+                    while (rs.next()) {
+                        add(AdminGame(
+                            gameId = rs.getLong("game_id"),
+                            name = rs.getString("name"),
+                            productCount = rs.getLong("product_count"),
+                            activeProductCount = rs.getLong("active_count"),
+                        ))
+                    }
+                }
+            }
+        }
+    }
+
+    fun saveGame(rawName: String, gameId: Long? = null): GameDto {
+        val name = rawName.trim()
+        if (name.isEmpty() || name.codePointCount(0, name.length) > 100 || name.any { it.isISOControl() }) {
+            throw ApiException(HttpStatusCode.BadRequest, "請輸入 1 至 100 個字的遊戲名稱，不可包含控制字元")
+        }
+        val sql = if (gameId == null) {
+            "INSERT INTO games (name) VALUES (?) RETURNING game_id, name"
+        } else {
+            "UPDATE games SET name = ? WHERE game_id = ? RETURNING game_id, name"
+        }
+        try {
+            return dataSource.withConnection { conn ->
+                conn.prepareStatement(sql).use { stmt ->
+                    stmt.setString(1, name)
+                    if (gameId != null) stmt.setLong(2, gameId)
+                    stmt.executeQuery().use { rs ->
+                        if (!rs.next()) throw ApiException(HttpStatusCode.NotFound, "找不到指定遊戲")
+                        GameDto(rs.getLong("game_id"), rs.getString("name"))
+                    }
+                }
+            }
+        } catch (ex: SQLException) {
+            if (ex.sqlState == "23505") throw ApiException(HttpStatusCode.Conflict, "此遊戲名稱已存在")
+            throw ex
+        }
+    }
+
+    fun deleteGame(gameId: Long) {
+        // The foreign key also protects products created after the admin opened the panel.
+        try {
+            dataSource.withConnection { conn ->
+                conn.prepareStatement("DELETE FROM games WHERE game_id = ?").use { stmt ->
+                    stmt.setLong(1, gameId)
+                    if (stmt.executeUpdate() == 0) throw ApiException(HttpStatusCode.NotFound, "找不到指定遊戲")
+                }
+            }
+        } catch (ex: SQLException) {
+            if (ex.sqlState == "23503") throw ApiException(HttpStatusCode.Conflict, "此遊戲仍有關聯商品，無法刪除")
+            throw ex
+        }
+    }
+
     fun getFilters(): CatalogFiltersResponse {
         return dataSource.withConnection { conn ->
             val games = mutableListOf<GameDto>()

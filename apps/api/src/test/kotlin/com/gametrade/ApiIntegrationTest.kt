@@ -1,7 +1,9 @@
 package com.gametrade
 
 import com.gametrade.config.AppConfig
+import com.gametrade.model.AdminGamesResponse
 import com.gametrade.model.AdminUsersResponse
+import com.gametrade.model.GameResponse
 import com.gametrade.model.AuthResponse
 import com.gametrade.model.CatalogFiltersResponse
 import com.gametrade.model.ChangePasswordResponse
@@ -14,6 +16,7 @@ import com.gametrade.model.RatingResponse
 import com.gametrade.model.SellerRatingsResponse
 import com.gametrade.model.UserResponse
 import io.ktor.client.HttpClient
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.patch
@@ -74,6 +77,67 @@ class ApiIntegrationTest {
         }
         assertEquals(HttpStatusCode.OK, res.status, "Login failed for $identifier: ${res.bodyAsText()}")
         return json.decodeFromString(res.bodyAsText())
+    }
+
+    @Test
+    fun `only active admins can maintain games and referenced games are protected`() = withSeededPostgres { pg ->
+        testApplication {
+            application { configureGameTrade(testConfig(), pg.postgresDatabase) }
+            val url = "/api/admin/games"
+            val admin = "Bearer ${client.login("Admin01").token}"
+            val buyer = "Bearer ${client.login("Buyer01").token}"
+            suspend fun create(name: String, auth: String = admin) = client.post(url) {
+                header(HttpHeaders.Authorization, auth)
+                contentType(ContentType.Application.Json)
+                setBody("""{"name":"$name"}""")
+            }
+            suspend fun rename(id: Long, name: String, auth: String = admin) = client.patch("$url/$id") {
+                header(HttpHeaders.Authorization, auth)
+                contentType(ContentType.Application.Json)
+                setBody("""{"name":"$name"}""")
+            }
+            suspend fun remove(id: Long, auth: String = admin) = client.delete("$url/$id") {
+                header(HttpHeaders.Authorization, auth)
+            }
+            suspend fun catalog() = json.decodeFromString<CatalogFiltersResponse>(
+                client.get("/api/catalog/filters").bodyAsText(),
+            ).games
+
+            assertEquals(HttpStatusCode.Unauthorized, client.get(url).status)
+            assertEquals(HttpStatusCode.Forbidden, client.get(url) { header(HttpHeaders.Authorization, buyer) }.status)
+            assertEquals(HttpStatusCode.Forbidden, create("禁止新增", buyer).status)
+            val res = client.get(url) { header(HttpHeaders.Authorization, admin) }
+            assertEquals(HttpStatusCode.OK, res.status)
+            val games = json.decodeFromString<AdminGamesResponse>(res.bodyAsText()).games
+            val draftGame = games.single { it.name == "Valorant" }
+            assertEquals(2L, draftGame.productCount)
+            assertEquals(0L, draftGame.activeProductCount)
+            assertEquals(1L, games.single { it.name == "Elden Ring" }.activeProductCount)
+            assertEquals(HttpStatusCode.Conflict, remove(draftGame.gameId).status)
+            assertEquals(HttpStatusCode.BadRequest, create("  ").status)
+            assertEquals(HttpStatusCode.BadRequest, create("遊".repeat(101)).status)
+            assertEquals(HttpStatusCode.Conflict, create(" MapleStory ").status)
+
+            val created = create("  星之谷  ")
+            assertEquals(HttpStatusCode.Created, created.status)
+            val game = json.decodeFromString<GameResponse>(created.bodyAsText()).game
+            assertEquals("星之谷", game.name)
+            assertTrue(game in catalog())
+            assertEquals(HttpStatusCode.Forbidden, rename(game.gameId, "禁止改名", buyer).status)
+            assertEquals(HttpStatusCode.Forbidden, remove(game.gameId, buyer).status)
+            assertEquals(HttpStatusCode.Conflict, rename(game.gameId, draftGame.name).status)
+            assertEquals(HttpStatusCode.OK, rename(game.gameId, "星之谷 Online").status)
+            assertEquals("星之谷 Online", catalog().single { it.gameId == game.gameId }.name)
+            assertEquals(HttpStatusCode.OK, remove(game.gameId).status)
+            assertFalse(catalog().any { it.gameId == game.gameId })
+            assertEquals(HttpStatusCode.NotFound, remove(game.gameId).status)
+            assertEquals(HttpStatusCode.NotFound, rename(game.gameId, "不存在").status)
+            assertEquals(HttpStatusCode.BadRequest, remove(0).status)
+            pg.postgresDatabase.connection.use { conn ->
+                conn.createStatement().use { it.executeUpdate("UPDATE users SET account_status = 'suspended' WHERE is_admin") }
+            }
+            assertEquals(HttpStatusCode.Forbidden, create("停權管理員").status)
+        }
     }
 
     @Test

@@ -55,10 +55,10 @@ function GameTabs({ games, value, onChange }: {
             {options.map(({ gameId, name }) => {
                 const selected = String(gameId) === value;
                 return (
-                    <button key={gameId} aria-pressed={selected}
+                    <button key={gameId} aria-pressed={selected} title={name}
                         onClick={() => onChange(selected ? '' : String(gameId))}>
                         {gameId === '' ? <GameController size={22} weight="fill" /> : <GameIcon name={name} />}
-                        {name}
+                        <span className="game-tab-name">{name}</span>
                         {selected && (
                             <motion.span layoutId="game-indicator" className="game-indicator"
                                 transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }} />

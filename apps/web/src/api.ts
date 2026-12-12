@@ -1,7 +1,9 @@
 import type {
     AccountStatus,
+    AdminGame,
     CatalogFiltersResponse,
     CatalogQueryParams,
+    GameOption,
     OrderDetail,
     OrderRating,
     OrderStatus,
@@ -356,6 +358,24 @@ export const api = {
     },
 
     // Admin
+    getAdminGames(signal?: AbortSignal) {
+        return request<{ games: AdminGame[] }>('/api/admin/games', { signal });
+    },
+
+    createAdminGame(name: string) {
+        return request<{ game: GameOption }>('/api/admin/games', { method: 'POST', body: { name } });
+    },
+
+    renameAdminGame(gameId: number, name: string) {
+        return request<{ game: GameOption }>(`/api/admin/games/${gameId}`, {
+            method: 'PATCH', body: { name },
+        });
+    },
+
+    deleteAdminGame(gameId: number) {
+        return request<{ ok: boolean }>(`/api/admin/games/${gameId}`, { method: 'DELETE' });
+    },
+
     getAdminUsers(q?: string) {
         return request<{ users: UserProfile[] }>('/api/admin/users', {
             params: { q },

@@ -1,21 +1,28 @@
 package com.gametrade.routes
 
+import com.gametrade.model.AdminGamesResponse
 import com.gametrade.model.AdminUsersResponse
 import com.gametrade.model.ApiException
+import com.gametrade.model.GameNameRequest
+import com.gametrade.model.GameResponse
+import com.gametrade.model.OkResponse
 import com.gametrade.model.OrderListResponse
 import com.gametrade.model.ProductListResponse
 import com.gametrade.model.ProductSummaryResponse
 import com.gametrade.model.UpdateUserStatusRequest
 import com.gametrade.model.UserResponse
+import com.gametrade.repository.CatalogRepository
 import com.gametrade.repository.OrderRepository
 import com.gametrade.repository.ProductRepository
 import com.gametrade.repository.UserRepository
 import com.gametrade.security.requireActiveAdmin
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.authenticate
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
@@ -24,8 +31,33 @@ fun Route.adminRoutes(
     userRepository: UserRepository,
     productRepository: ProductRepository,
     orderRepository: OrderRepository,
+    catalogRepository: CatalogRepository,
 ) {
     authenticate("auth-jwt") {
+        get("/api/admin/games") {
+            call.requireActiveAdmin()
+            call.respond(AdminGamesResponse(catalogRepository.listAdminGames()))
+        }
+
+        post("/api/admin/games") {
+            call.requireActiveAdmin()
+            val game = catalogRepository.saveGame(call.receive<GameNameRequest>().name)
+            call.respond(HttpStatusCode.Created, GameResponse(game))
+        }
+
+        patch("/api/admin/games/{gameId}") {
+            call.requireActiveAdmin()
+            val id = call.gameId()
+            val game = catalogRepository.saveGame(call.receive<GameNameRequest>().name, id)
+            call.respond(GameResponse(game))
+        }
+
+        delete("/api/admin/games/{gameId}") {
+            call.requireActiveAdmin()
+            catalogRepository.deleteGame(call.gameId())
+            call.respond(OkResponse(ok = true))
+        }
+
         get("/api/admin/users") {
             call.requireActiveAdmin()
             val query = call.request.queryParameters["q"]
@@ -78,3 +110,7 @@ fun Route.adminRoutes(
         }
     }
 }
+
+private fun ApplicationCall.gameId(): Long =
+    parameters["gameId"]?.toLongOrNull()?.takeIf { it > 0 }
+        ?: throw ApiException(HttpStatusCode.BadRequest, "無效的遊戲識別碼")
