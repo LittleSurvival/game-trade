@@ -3,6 +3,7 @@ package com.gametrade.routes
 import com.gametrade.model.AdminGamesResponse
 import com.gametrade.model.AdminUsersResponse
 import com.gametrade.model.ApiException
+import com.gametrade.model.ForceDeleteGameRequest
 import com.gametrade.model.GameNameRequest
 import com.gametrade.model.GameResponse
 import com.gametrade.model.OkResponse
@@ -55,6 +56,12 @@ fun Route.adminRoutes(
         delete("/api/admin/games/{gameId}") {
             call.requireActiveAdmin()
             catalogRepository.deleteGame(call.gameId())
+            call.respond(OkResponse(ok = true))
+        }
+
+        post("/api/admin/games/{gameId}/force-delete") {
+            call.requireActiveAdmin()
+            catalogRepository.deleteGame(call.gameId(), call.receive<ForceDeleteGameRequest>())
             call.respond(OkResponse(ok = true))
         }
 

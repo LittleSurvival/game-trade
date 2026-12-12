@@ -165,3 +165,8 @@ npm run build
 | `POST /api/admin/games` | 以 `{"name":"遊戲名稱"}` 新增，去除前後空白後須為 1 至 100 字，名稱重複回傳 409 |
 | `PATCH /api/admin/games/{gameId}` | 以相同格式更新名稱，保留原遊戲 ID 與商品關聯 |
 | `DELETE /api/admin/games/{gameId}` | 刪除未關聯商品的遊戲。任何狀態的商品仍引用該遊戲時回傳 409 |
+| `POST /api/admin/games/{gameId}/force-delete` | 強制刪除。傳入確認視窗列出的 `name`、`productCount` 和 `activeProductCount`，任一不符即回傳 409 |
+
+強制刪除在同一個交易中解除全部關聯商品的 `game_id`、將 `active` 改為 `inactive` 並刪除遊戲。其餘商品狀態、庫存、訂單與評價維持不變。賣家可在編輯商品時重新選擇遊戲，已封鎖的商品仍受原限制。
+
+既有資料庫部署此版本前，先套用 [001_allow_deleted_game.sql](../database/migrations/001_allow_deleted_game.sql)。新資料庫直接使用 `database/schema.sql`。

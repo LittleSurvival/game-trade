@@ -207,7 +207,7 @@ export function SellerPage() {
         }
         setEditingId(product.productId);
         setForm({
-            gameId: String(product.gameId),
+            gameId: product.gameId == null ? '' : String(product.gameId),
             categoryId: String(product.categoryId),
             title: product.title,
             description: product.description ?? '',
@@ -597,6 +597,9 @@ export function SellerPage() {
                                                     <td data-label="遊戲／分類">
                                                         {product.gameName} ／{' '}
                                                         {product.categoryName}
+                                                        {!isBlocked && product.gameId == null && (
+                                                            <div className="muted-xs">請編輯商品，重新選擇遊戲後再上架。</div>
+                                                        )}
                                                     </td>
                                                     <td data-label="價格" className="num-cell">
                                                         {formatCurrency(product.price)}
@@ -626,7 +629,7 @@ export function SellerPage() {
                                                                 >
                                                                     編輯
                                                                 </button>
-                                                                {product.status !== 'active' && (
+                                                                {product.status !== 'active' && product.gameId != null && (
                                                                     <button
                                                                         type="button"
                                                                         className="btn btn-primary btn-xs"

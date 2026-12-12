@@ -23,7 +23,7 @@ class ProductRepository(private val dataSource: DataSource) {
                    p.title, p.description, p.price, p.stock, p.status, p.created_at
             FROM products p
             JOIN users u ON u.user_id = p.seller_id
-            JOIN games g ON g.game_id = p.game_id
+            LEFT JOIN games g ON g.game_id = p.game_id
             JOIN categories c ON c.category_id = p.category_id
             WHERE p.seller_id = ?
             ORDER BY p.created_at DESC, p.product_id DESC
@@ -142,13 +142,16 @@ class ProductRepository(private val dataSource: DataSource) {
         val targetStatus = requestedStatus.trim()
 
         return dataSource.withTransaction { conn ->
-            val (ownerId, currentStatus) = lockProductOwnerAndStatus(conn, productId)
+            val (ownerId, currentStatus, hasGame) = lockProductOwnerAndStatus(conn, productId)
                 ?: throw ApiException(HttpStatusCode.NotFound, "找不到指定商品")
             if (ownerId != sellerId) {
                 throw ApiException(HttpStatusCode.Forbidden, "僅商品所屬賣家可更改此商品狀態")
             }
             if (currentStatus == "blocked") {
                 throw ApiException(HttpStatusCode.Forbidden, "遭管理員封鎖的商品不可由賣家重新上架或更改狀態")
+            }
+            if (targetStatus == "active" && !hasGame) {
+                throw ApiException(HttpStatusCode.Conflict, "原遊戲已刪除，請先編輯商品並選擇遊戲再上架。")
             }
             if (targetStatus == "blocked") {
                 throw ApiException(HttpStatusCode.Forbidden, "賣家不可自行設定 blocked 狀態")
@@ -196,7 +199,7 @@ class ProductRepository(private val dataSource: DataSource) {
                    p.title, p.description, p.price, p.stock, p.status, p.created_at
             FROM products p
             JOIN users u ON u.user_id = p.seller_id
-            JOIN games g ON g.game_id = p.game_id
+            LEFT JOIN games g ON g.game_id = p.game_id
             JOIN categories c ON c.category_id = p.category_id
             $whereClause
             ORDER BY p.created_at DESC, p.product_id DESC
@@ -234,13 +237,15 @@ class ProductRepository(private val dataSource: DataSource) {
         }
     }
 
-    private fun lockProductOwnerAndStatus(conn: Connection, productId: Long): Pair<Long, String>? {
-        val sql = "SELECT seller_id, status FROM products WHERE product_id = ? FOR UPDATE"
+    private data class LockedProduct(val sellerId: Long, val status: String, val hasGame: Boolean)
+
+    private fun lockProductOwnerAndStatus(conn: Connection, productId: Long): LockedProduct? {
+        val sql = "SELECT seller_id, status, game_id IS NOT NULL AS has_game FROM products WHERE product_id = ? FOR UPDATE"
         return conn.prepareStatement(sql).use { stmt ->
             stmt.setLong(1, productId)
             stmt.executeQuery().use { rs ->
                 if (rs.next()) {
-                    Pair(rs.getLong("seller_id"), rs.getString("status"))
+                    LockedProduct(rs.getLong("seller_id"), rs.getString("status"), rs.getBoolean("has_game"))
                 } else {
                     null
                 }
@@ -256,7 +261,7 @@ class ProductRepository(private val dataSource: DataSource) {
                    p.title, p.description, p.price, p.stock, p.status, p.created_at
             FROM products p
             JOIN users u ON u.user_id = p.seller_id
-            JOIN games g ON g.game_id = p.game_id
+            LEFT JOIN games g ON g.game_id = p.game_id
             JOIN categories c ON c.category_id = p.category_id
             WHERE p.product_id = ?
         """.trimIndent()

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
-import { api } from '../api';
+import { ArrowUpRight, PencilSimple, Plus, Trash, Warning } from '@phosphor-icons/react';
+import { api, ApiError } from '../api';
 import { GameIcon } from '../components/GameArt';
 import type { AdminGame } from '../types';
 import { extractErrorMessage } from '../utils/format';
@@ -41,9 +41,14 @@ export function GameManagement() {
             setNotice(`已將「${target.game.name}」改名為「${game.name}」。`);
             if (!game.name.toLowerCase().includes(filter)) setQuery('');
         } else {
-            await api.deleteAdminGame(target.game.gameId);
+            if (target.game.productCount > 0) {
+                await api.forceDeleteAdminGame(target.game);
+                setNotice(`已強制刪除「${target.game.name}」，${target.game.productCount} 件商品已解除關聯。原有訂單與評價均已保留。`);
+            } else {
+                await api.deleteAdminGame(target.game.gameId);
+                setNotice(`已刪除「${target.game.name}」。`);
+            }
             setGames(prev => prev?.filter(row => row.gameId !== target.game.gameId));
-            setNotice(`已刪除「${target.game.name}」。`);
         }
         setAction(null);
     };
@@ -54,7 +59,7 @@ export function GameManagement() {
                 <div>
                     <div className="kicker">市集設定</div>
                     <h2 id="games-heading" className="card-heading">管理遊戲</h2>
-                    <p className="muted-sm">名稱會同步顯示在市集與賣家上架表單。只有未關聯任何商品的遊戲可以刪除。</p>
+                    <p className="muted-sm">名稱會同步顯示在市集與賣家上架表單。強制刪除會下架該遊戲的販售中商品。</p>
                 </div>
                 <div className="inline-search">
                     <input type="search" className="text-input compact-input" value={query}
@@ -103,11 +108,10 @@ export function GameManagement() {
                                                 onClick={() => setAction({ type: 'rename', game })}>
                                                 <PencilSimple size={15} /> 編輯
                                             </button>
-                                            <button className="btn btn-danger-outline btn-xs" aria-label={`刪除 ${game.name}`}
-                                                disabled={game.productCount > 0}
-                                                title={game.productCount ? '仍有關聯商品，包含草稿和已下架商品' : undefined}
+                                            <button className="btn btn-danger-outline btn-xs"
+                                                aria-label={`${game.productCount ? '強制刪除' : '刪除'} ${game.name}`}
                                                 onClick={() => setAction({ type: 'delete', game })}>
-                                                <Trash size={15} /> 刪除
+                                                <Trash size={15} /> {game.productCount ? '強制刪除' : '刪除'}
                                             </button>
                                         </div>
                                     </td>
@@ -117,7 +121,14 @@ export function GameManagement() {
                     </table>
                 </div>
             )}
-            {action && <GameDialog action={action} onSave={save} onCancel={() => setAction(null)} />}
+            {action && <GameDialog action={action} onSave={save} onCancel={refresh => {
+                setAction(null);
+                if (refresh) {
+                    setGames(undefined);
+                    setNotice('');
+                    setAttempt(n => n + 1);
+                }
+            }} />}
         </section>
     );
 }
@@ -125,32 +136,39 @@ export function GameManagement() {
 function GameDialog({ action, onSave, onCancel }: {
     action: GameAction;
     onSave: (action: GameAction, name: string) => Promise<void>;
-    onCancel: () => void;
+    onCancel: (refresh: boolean) => void;
 }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const [name, setName] = useState(action.type === 'create' ? '' : action.game.name);
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
+    const [confirmed, setConfirmed] = useState(false);
+    const [stale, setStale] = useState(false);
     const deleting = action.type === 'delete';
-    const title = deleting ? '刪除遊戲' : action.type === 'create' ? '新增遊戲' : '編輯遊戲';
+    const force = deleting && action.game.productCount > 0;
+    const title = force ? '強制刪除遊戲' : deleting ? '刪除遊戲' : action.type === 'create' ? '新增遊戲' : '編輯遊戲';
     const unchanged = action.type === 'rename' && action.game.name === name.trim();
     const tooLong = Array.from(name.trim()).length > 100;
+    const disabled = saving || stale || (force && !confirmed) || !name.trim() || tooLong || unchanged;
 
     useEffect(() => {
         const element = dialog.current!;
         element.showModal();
-        element.querySelector('input')?.select();
+        element.querySelector<HTMLInputElement>('.text-input')?.select();
         return () => element.close();
     }, []);
 
     const submit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (saving || unchanged || !name.trim() || tooLong) return;
+        if (disabled) return;
         setSaving(true);
         setError('');
         try {
             await onSave(action, name.trim());
         } catch (err) {
+            if (deleting && err instanceof ApiError && (err.status === 409 || err.status === 404)) {
+                setStale(true);
+            }
             setError(extractErrorMessage(err));
             setSaving(false);
         }
@@ -158,10 +176,26 @@ function GameDialog({ action, onSave, onCancel }: {
 
     return (
         <dialog ref={dialog} className="modal-card game-dialog" aria-labelledby="game-dialog-title"
-            onCancel={event => { event.preventDefault(); if (!saving) onCancel(); }}>
-            <h3 id="game-dialog-title" className="modal-title">{title}</h3>
+            aria-describedby={force ? 'delete-impact' : undefined}
+            onCancel={event => { event.preventDefault(); if (!saving) onCancel(stale); }}>
+            <h3 id="game-dialog-title" className="modal-title">
+                {force && <Warning size={23} weight="fill" aria-hidden="true" />}{title}
+            </h3>
             <form className="form-stack" onSubmit={submit}>
-                {deleting ? (
+                {force ? (
+                    <>
+                        <div id="delete-impact" className="delete-impact">
+                            <strong>「{name}」有 {action.game.productCount} 件關聯商品，其中 {action.game.activeProductCount} 件正在市集販售。</strong>
+                            <p>遊戲將從市集與上架選單移除，所有關聯商品會保留並解除關聯。販售中商品將立即下架，賣家須另選遊戲才能重新上架。</p>
+                            <p>庫存、既有訂單及評價會保留，草稿與封鎖狀態不變。</p>
+                        </div>
+                        <label className="delete-confirm">
+                            <input type="checkbox" required checked={confirmed} disabled={saving || stale}
+                                onChange={e => setConfirmed(e.target.checked)} />
+                            我已了解上述影響，確認刪除後無法復原。
+                        </label>
+                    </>
+                ) : deleting ? (
                     <p className="muted-sm">確定要從市集與賣家上架選單中刪除「{name}」嗎？此操作無法復原。</p>
                 ) : (
                     <label className="form-field">
@@ -176,11 +210,13 @@ function GameDialog({ action, onSave, onCancel }: {
                 )}
                 {error && <div role="alert" className="alert alert-error">{error}</div>}
                 <div className="modal-actions">
-                    <button type="button" disabled={saving} className="btn btn-secondary" onClick={onCancel}>取消</button>
-                    <button type="submit" disabled={saving || !name.trim() || tooLong || unchanged}
-                        className={deleting ? 'btn btn-danger' : 'btn btn-primary'}>
-                        {saving ? '處理中…' : deleting ? '確認刪除' : action.type === 'create' ? '確認新增' : '儲存變更'}
+                    <button type="button" disabled={saving} className="btn btn-secondary" onClick={() => onCancel(stale)}>
+                        {stale ? '關閉並重新載入' : '取消'}
                     </button>
+                    {!stale && <button type="submit" disabled={disabled}
+                        className={deleting ? 'btn btn-danger' : 'btn btn-primary'}>
+                        {saving ? '處理中…' : force ? '確認強制刪除' : deleting ? '確認刪除' : action.type === 'create' ? '確認新增' : '儲存變更'}
+                    </button>}
                 </div>
             </form>
         </dialog>

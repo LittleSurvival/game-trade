@@ -141,6 +141,74 @@ class ApiIntegrationTest {
     }
 
     @Test
+    fun `forced game removal preserves listings and orders and requires reassignment before sale`() = withSeededPostgres { pg ->
+        testApplication {
+            application { configureGameTrade(testConfig(), pg.postgresDatabase) }
+            val admin = "Bearer ${client.login("Admin01").token}"
+            val seller = "Bearer ${client.login("Player01").token}"
+            val buyer = "Bearer ${client.login("Buyer01").token}"
+            suspend fun force(id: Long, name: String, count: Int, active: Int, auth: String = admin) =
+                client.post("/api/admin/games/$id/force-delete") {
+                    header(HttpHeaders.Authorization, auth)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"name":"$name","productCount":$count,"activeProductCount":$active}""")
+                }.status
+            suspend fun inventory() = json.decodeFromString<ProductListResponse>(
+                client.get("/api/admin/products") { header(HttpHeaders.Authorization, admin) }.bodyAsText(),
+            ).products.associateBy { it.productId }
+            suspend fun orders() = json.decodeFromString<OrderListResponse>(
+                client.get("/api/admin/orders") { header(HttpHeaders.Authorization, admin) }.bodyAsText(),
+            )
+            val before = inventory()
+            val history = orders()
+            assertEquals(HttpStatusCode.Forbidden, force(1, "MapleStory", 3, 3, seller))
+            assertEquals(HttpStatusCode.Conflict, force(1, "old name", 3, 3))
+            assertEquals(HttpStatusCode.Conflict, force(1, "MapleStory", 2, 2))
+            assertEquals(HttpStatusCode.Conflict, force(1, "MapleStory", 3, 2))
+            assertEquals(before, inventory())
+            assertEquals(HttpStatusCode.OK, force(1, "MapleStory", 3, 3))
+            assertEquals(HttpStatusCode.NotFound, force(1, "MapleStory", 3, 3))
+            assertEquals(HttpStatusCode.OK, force(4, "Valorant", 2, 0))
+
+            val after = inventory()
+            assertEquals(before.keys, after.keys)
+            for ((id, product) in before) {
+                val expected = if (product.gameId == 1L || product.gameId == 4L) {
+                    product.copy(gameId = null, gameName = "原遊戲已刪除",
+                        status = if (product.status == "active") "inactive" else product.status)
+                } else product
+                assertEquals(expected, after[id])
+            }
+            assertEquals(history, orders())
+            val filters = json.decodeFromString<CatalogFiltersResponse>(client.get("/api/catalog/filters").bodyAsText())
+            assertEquals(listOf(2L, 3L), filters.games.map { it.gameId })
+            val listed = json.decodeFromString<ProductListResponse>(client.get("/api/catalog/products").bodyAsText())
+            assertFalse(listed.products.any { it.gameId == 1L || it.gameId == null })
+            val sellerItems = json.decodeFromString<ProductListResponse>(
+                client.get("/api/seller/products") { header(HttpHeaders.Authorization, seller) }.bodyAsText(),
+            )
+            assertEquals(null, sellerItems.products.single { it.productId == 1L }.gameId)
+            assertEquals(HttpStatusCode.Conflict, client.patch("/api/seller/products/1/status") {
+                header(HttpHeaders.Authorization, seller)
+                contentType(ContentType.Application.Json)
+                setBody("""{"status":"active"}""")
+            }.status)
+            assertEquals(HttpStatusCode.OK, client.post("/api/orders/4/cancel") {
+                header(HttpHeaders.Authorization, buyer)
+                contentType(ContentType.Application.Json)
+                setBody("""{"reason":"取消測試"}""")
+            }.status)
+            assertEquals(before.getValue(6L).stock + 1, inventory().getValue(6L).stock)
+            assertEquals(HttpStatusCode.OK, client.put("/api/seller/products/1") {
+                header(HttpHeaders.Authorization, seller)
+                contentType(ContentType.Application.Json)
+                setBody("""{"gameId":2,"categoryId":1,"title":"冒險補給組","price":120,"stock":10,"status":"active"}""")
+            }.status)
+            assertEquals(2L, inventory().getValue(1L).gameId)
+        }
+    }
+
+    @Test
     fun `full api workflow across AMS SMS PMS OMS RMS and ADMS`() = withSeededPostgres { pg ->
         testApplication {
             application {

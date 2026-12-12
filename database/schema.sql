@@ -63,7 +63,7 @@ COMMENT ON COLUMN categories.name IS '分類名稱';
 CREATE TABLE products (
     product_id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
     seller_id bigint NOT NULL,
-    game_id bigint NOT NULL,
+    game_id bigint,
     category_id bigint NOT NULL,
     title varchar(200) NOT NULL,
     description text,
@@ -78,12 +78,13 @@ CREATE TABLE products (
     CONSTRAINT ck_products_title_1 CHECK (length(btrim(title)) > 0),
     CONSTRAINT ck_products_price_1 CHECK (price > 0 AND price <> 'NaN'::numeric),
     CONSTRAINT ck_products_stock_1 CHECK (stock >= 0),
-    CONSTRAINT ck_products_status_1 CHECK (status IN ('draft','active','inactive','blocked'))
+    CONSTRAINT ck_products_status_1 CHECK (status IN ('draft','active','inactive','blocked')),
+    CONSTRAINT ck_products_active_game CHECK (game_id IS NOT NULL OR status <> 'active')
 );
 COMMENT ON TABLE products IS '賣家刊登的商品及目前可用庫存；歷史交易保留參照。';
 COMMENT ON COLUMN products.product_id IS '商品識別碼';
 COMMENT ON COLUMN products.seller_id IS '刊登賣家';
-COMMENT ON COLUMN products.game_id IS '所屬遊戲';
+COMMENT ON COLUMN products.game_id IS '所屬遊戲，強制刪除遊戲後可為空，重新上架前須選擇遊戲';
 COMMENT ON COLUMN products.category_id IS '商品分類';
 COMMENT ON COLUMN products.title IS '商品標題';
 COMMENT ON COLUMN products.description IS '商品描述';

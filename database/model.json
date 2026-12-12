@@ -251,7 +251,7 @@
         {
           "name": "game_id",
           "type": "bigint",
-          "nullable": false,
+          "nullable": true,
           "default": null,
           "keys": [
             "FK"
@@ -263,7 +263,7 @@
             "on_update": "RESTRICT"
           },
           "checks": [],
-          "description": "所屬遊戲"
+          "description": "所屬遊戲，強制刪除遊戲後可為空，重新上架前須選擇遊戲"
         },
         {
           "name": "category_id",
@@ -354,7 +354,9 @@
       "primary_key": [
         "product_id"
       ],
-      "checks": [],
+      "checks": [
+        "game_id IS NOT NULL OR status <> 'active'"
+      ],
       "indexes": [
         [
           "seller_id"
@@ -735,7 +737,7 @@
       "child_column": "game_id",
       "parent_table": "games",
       "parent_column": "game_id",
-      "parent_cardinality": "1",
+      "parent_cardinality": "0..1",
       "child_cardinality": "0..N",
       "identifying": false
     },

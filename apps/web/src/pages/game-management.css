@@ -2,7 +2,7 @@
 .game-panel .card-header-row .kicker { margin-bottom: 5px; }
 .game-panel .inline-search { flex-wrap: nowrap; }
 .game-panel .inline-search input { min-width: 0; }
-.game-panel .data-table th:last-child { width: 210px; }
+.game-panel .data-table th:last-child { width: 236px; }
 .game-panel .data-table td { padding-block: 16px; }
 .game-preview, .game-actions {
     display: flex;
@@ -29,6 +29,20 @@
 }
 .game-dialog::backdrop { background: var(--backdrop-overlay); }
 .game-dialog .alert { margin: 0; }
+.game-dialog .modal-title { display: flex; align-items: center; gap: 9px; }
+.game-dialog .modal-title svg, .delete-impact strong { color: var(--danger-ink); }
+.delete-impact {
+    padding: 14px 16px;
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    border-radius: var(--radius-md);
+    color: var(--ink-secondary);
+    font-size: 14px;
+    line-height: 1.65;
+}
+.delete-impact p { margin: 9px 0 0; }
+.delete-confirm { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
+.delete-confirm input { flex: none; width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--danger-solid); }
 @media (max-width: 680px) {
     .tab-strip.admin-tabs {
         width: 100%;

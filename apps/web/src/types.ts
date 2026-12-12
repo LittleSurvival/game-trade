@@ -46,7 +46,7 @@ export interface ProductSummary {
     productId: number;
     sellerId: number;
     sellerUsername: string;
-    gameId: number;
+    gameId: number | null;
     gameName: string;
     categoryId: number;
     categoryName: string;

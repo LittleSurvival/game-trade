@@ -1,16 +1,20 @@
 package com.gametrade.repository
 
 import com.gametrade.config.getIsoTimestamp
+import com.gametrade.config.getNullableLong
 import com.gametrade.config.withConnection
+import com.gametrade.config.withTransaction
 import com.gametrade.model.AdminGame
 import com.gametrade.model.ApiException
 import com.gametrade.model.CatalogFiltersResponse
 import com.gametrade.model.CategoryDto
+import com.gametrade.model.ForceDeleteGameRequest
 import com.gametrade.model.GameDto
 import com.gametrade.model.ProductDetail
 import com.gametrade.model.ProductSummary
 import io.ktor.http.HttpStatusCode
 import java.math.BigDecimal
+import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.SQLException
 import javax.sql.DataSource
@@ -69,18 +73,58 @@ class CatalogRepository(private val dataSource: DataSource) {
         }
     }
 
-    fun deleteGame(gameId: Long) {
-        // The foreign key also protects products created after the admin opened the panel.
+    fun deleteGame(gameId: Long, confirmation: ForceDeleteGameRequest? = null) {
         try {
-            dataSource.withConnection { conn ->
+            dataSource.withTransaction { conn ->
+                if (confirmation != null) detachGameProducts(conn, gameId, confirmation)
                 conn.prepareStatement("DELETE FROM games WHERE game_id = ?").use { stmt ->
                     stmt.setLong(1, gameId)
                     if (stmt.executeUpdate() == 0) throw ApiException(HttpStatusCode.NotFound, "找不到指定遊戲")
                 }
             }
         } catch (ex: SQLException) {
-            if (ex.sqlState == "23503") throw ApiException(HttpStatusCode.Conflict, "此遊戲仍有關聯商品，無法刪除")
+            if (ex.sqlState == "23503") throw ApiException(HttpStatusCode.Conflict, "此遊戲已有關聯商品，請關閉視窗後重新確認。")
             throw ex
+        }
+    }
+
+    private fun detachGameProducts(conn: Connection, gameId: Long, confirmed: ForceDeleteGameRequest) {
+        // Lock the parent first so new foreign-key references cannot slip in during confirmation.
+        val name = conn.prepareStatement("SELECT name FROM games WHERE game_id = ? FOR UPDATE").use { stmt ->
+            stmt.setLong(1, gameId)
+            stmt.executeQuery().use { rs ->
+                if (!rs.next()) throw ApiException(HttpStatusCode.NotFound, "找不到指定遊戲")
+                rs.getString("name")
+            }
+        }
+        val impact = """
+            WITH linked AS (
+                SELECT p.status, u.account_status
+                FROM products p JOIN users u ON u.user_id = p.seller_id
+                WHERE p.game_id = ?
+                ORDER BY p.product_id FOR UPDATE OF p
+            )
+            SELECT COUNT(*), COUNT(*) FILTER (WHERE status = 'active' AND account_status = 'active')
+            FROM linked
+        """.trimIndent()
+        conn.prepareStatement(impact).use { stmt ->
+            stmt.setLong(1, gameId)
+            stmt.executeQuery().use { rs ->
+                rs.next()
+                if (name != confirmed.name || rs.getLong(1) != confirmed.productCount ||
+                    rs.getLong(2) != confirmed.activeProductCount) {
+                    throw ApiException(HttpStatusCode.Conflict, "遊戲名稱或商品數量已變更，請關閉視窗後重新確認。")
+                }
+            }
+        }
+        val detach = """
+            UPDATE products SET game_id = NULL,
+                status = CASE WHEN status = 'active' THEN 'inactive' ELSE status END
+            WHERE game_id = ?
+        """.trimIndent()
+        conn.prepareStatement(detach).use { stmt ->
+            stmt.setLong(1, gameId)
+            stmt.executeUpdate()
         }
     }
 
@@ -211,7 +255,7 @@ class CatalogRepository(private val dataSource: DataSource) {
                    ) AS seller_rating_count
             FROM products p
             JOIN users u ON u.user_id = p.seller_id
-            JOIN games g ON g.game_id = p.game_id
+            LEFT JOIN games g ON g.game_id = p.game_id
             JOIN categories c ON c.category_id = p.category_id
             WHERE p.product_id = ?
         """.trimIndent()
@@ -232,8 +276,8 @@ class CatalogRepository(private val dataSource: DataSource) {
                         sellerAccountStatus = rs.getString("seller_account_status"),
                         sellerRatingAvg = sellerRatingAvg,
                         sellerRatingCount = rs.getInt("seller_rating_count"),
-                        gameId = rs.getLong("game_id"),
-                        gameName = rs.getString("game_name"),
+                        gameId = rs.getNullableLong("game_id"),
+                        gameName = rs.getString("game_name") ?: "原遊戲已刪除",
                         categoryId = rs.getLong("category_id"),
                         categoryName = rs.getString("category_name"),
                         title = rs.getString("title"),
@@ -254,8 +298,8 @@ internal fun ResultSet.toProductSummary(): ProductSummary {
         productId = getLong("product_id"),
         sellerId = getLong("seller_id"),
         sellerUsername = getString("seller_username"),
-        gameId = getLong("game_id"),
-        gameName = getString("game_name"),
+        gameId = getNullableLong("game_id"),
+        gameName = getString("game_name") ?: "原遊戲已刪除",
         categoryId = getLong("category_id"),
         categoryName = getString("category_name"),
         title = getString("title"),

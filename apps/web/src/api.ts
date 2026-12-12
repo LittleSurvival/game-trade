@@ -376,6 +376,13 @@ export const api = {
         return request<{ ok: boolean }>(`/api/admin/games/${gameId}`, { method: 'DELETE' });
     },
 
+    forceDeleteAdminGame({ gameId, name, productCount, activeProductCount }: AdminGame) {
+        return request<{ ok: boolean }>(`/api/admin/games/${gameId}/force-delete`, {
+            method: 'POST',
+            body: { name, productCount, activeProductCount },
+        });
+    },
+
     getAdminUsers(q?: string) {
         return request<{ users: UserProfile[] }>('/api/admin/users', {
             params: { q },

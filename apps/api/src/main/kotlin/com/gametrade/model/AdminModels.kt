@@ -27,4 +27,11 @@ data class AdminGamesResponse(val games: List<AdminGame>)
 data class GameNameRequest(val name: String)
 
 @Serializable
+data class ForceDeleteGameRequest(
+    val name: String,
+    val productCount: Long,
+    val activeProductCount: Long,
+)
+
+@Serializable
 data class GameResponse(val game: GameDto)
